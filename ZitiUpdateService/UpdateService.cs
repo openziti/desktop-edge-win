@@ -27,6 +27,7 @@ using System.Threading;
 using System.Reflection;
 using System.Security.Cryptography.X509Certificates;
 using System.IO.Compression;
+using System.Net;
 
 using ZitiDesktopEdge.DataStructures;
 using ZitiDesktopEdge.ServiceClient;
@@ -141,8 +142,9 @@ namespace ZitiUpdateService {
             }
             SvcResponse failure = new SvcResponse();
             failure.Code = (int)ErrorCodes.URL_INVALID;
-            failure.Error = $"The url supplied is invalid: \n{url}\n";
+            failure.Error = "Invalid update URL";
             failure.Message = "Failure";
+            const string noReleaseFound = "No Ziti Desktop Edge release found at URL";
 
 
             SvcResponse r = new SvcResponse();
@@ -150,12 +152,28 @@ namespace ZitiUpdateService {
                 return failure;
             } else {
                 // check the url exists and appears correct...
-                var check = new GithubCheck(assemblyVersion, url);
+                GithubCheck check;
+                try {
+                    check = new GithubCheck(assemblyVersion, url);
+                } catch (WebException e) {
+                    Logger.Warn(e, "could not fetch update URL {0}", url);
+                    if (e.Response is HttpWebResponse response) {
+                        failure.Error = $"Update URL returned {(int)response.StatusCode} {response.StatusDescription}";
+                    } else {
+                        failure.Error = "Could not reach update URL";
+                    }
+                    return failure;
+                } catch (JsonReaderException e) {
+                    Logger.Warn(e, "update URL {0} did not return JSON", url);
+                    failure.Error = noReleaseFound;
+                    return failure;
+                }
 
                 if (check != null) {
                     var v = check.GetNextVersion();
 
                     if (v == null) {
+                        failure.Error = noReleaseFound;
                         return failure;
                     }
                     if (v.Revision.ToString().Trim() == "") {
