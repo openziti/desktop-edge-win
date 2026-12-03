@@ -44,8 +44,8 @@ Use for testing on an unmanaged machine, lab boxes, or kiosk-style deployments.
    ```
 
    If you also want the UI's `DefaultExtAuthProvider` policy, copy the templates from
-   `DesktopEdge/windows/gpo/` to the same locations. The two ADMX files are independent — neither
-   requires the other to be present.
+   `DesktopEdge/windows/gpo/` to the same locations. The UI templates need the monitor templates:
+   without them, gpedit shows no error and no UI policy.
 
 2. Open `gpedit.msc`.
 
