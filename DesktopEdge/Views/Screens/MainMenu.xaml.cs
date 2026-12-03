@@ -32,6 +32,7 @@ using System.Windows.Media.Animation;
 using ZitiDesktopEdge.Models;
 using ZitiDesktopEdge.DataStructures;
 using ZitiDesktopEdge.ServiceClient;
+using ZitiDesktopEdge.Server;
 using System.Configuration;
 using Ziti.Desktop.Edge.Models;
 using System.Threading;
@@ -661,6 +662,11 @@ namespace ZitiDesktopEdge {
 
                 string url = UpdateUrl.Text;
                 SvcResponse urlResponse = await monitorClient.SetAutomaticUpgradeURLAsync(url);
+                if (urlResponse != null && urlResponse.Code == (int)ErrorCodes.URL_INVALID) {
+                    logger.Warn("update URL {0} rejected: {1}", url, urlResponse.Error);
+                    await MainWindow.ShowBlurbAsync(urlResponse.Error, "", "error");
+                    return;
+                }
                 if (urlResponse == null || urlResponse.Code != 0) {
                     logger.Error("SetAutomaticUpgradeURLAsync failed: {0}", urlResponse?.Error ?? "(null response)");
                     MainWindow.ShowError("Error Saving Settings", !string.IsNullOrEmpty(urlResponse?.Error) ? urlResponse.Error : "Could not set update URL.");
