@@ -289,7 +289,7 @@ The range stops at 28 so that February is always representable. Use 32 to mean
 "always the final day of the month" regardless of month length.
 
 IMPORTANT: values 29, 30, and 31 are NOT valid and will be ignored by the service.
-The Group Policy editor accepts them only because the ADMX <decimal> element cannot
+The Group Policy editor accepts them only because the ADMX &lt;decimal&gt; element cannot
 express a disjoint range. If you want "the 30th of every month" semantics, use 32
 ("last day of the month") instead -- it covers Feb, the short months, and the long
 months consistently. The helper script Set-PolicyRegistryValues.ps1 rejects 29/30/31
