@@ -14,6 +14,7 @@ n/a
 
 ## Other changes
 * The external auth signer list is sorted by name
+* Saving an update URL that cannot be used shows why in an error blurb instead of the Error Saving Settings popup
 
 # Release 2.12.0.0
 ## What's New
