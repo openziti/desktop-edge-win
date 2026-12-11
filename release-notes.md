@@ -1,6 +1,6 @@
 # Release 2.12.1.0
 ## What's New
-n/a
+updated to ziti-edge-tunnel v1.23.3
 
 ## Bugs fixed
 * The add identity dialogs no longer vanish when reopened while they are closing
@@ -15,6 +15,12 @@ n/a
 ## Other changes
 * The external auth signer list is sorted by name
 * Saving an update URL that cannot be used shows why in an error blurb instead of the Error Saving Settings popup
+
+## Dependencies
+* ziti-tunneler: v1.23.3
+* ziti-sdk:      1.23.1
+* tlsuv:         v0.46.7[OpenSSL 3.6.5 29 Sep 2026]
+* tlsuv:         v0.46.7[win32crypto(CNG): ncrypt[1.0] ]
 
 # Release 2.12.0.0
 ## What's New
