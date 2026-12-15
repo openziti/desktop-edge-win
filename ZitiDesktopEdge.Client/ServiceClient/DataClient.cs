@@ -20,6 +20,7 @@ using System.IO;
 using System.IO.Pipes;
 using System.Security.Principal;
 using System.Security.AccessControl;
+using System.Threading;
 using System.Threading.Tasks;
 
 using Newtonsoft.Json;
@@ -54,6 +55,10 @@ namespace ZitiDesktopEdge.ServiceClient {
         public event EventHandler<ControllerEvent> OnControllerEvent;
         public event EventHandler<AuthenticationEvent> OnAuthenticationEvent;
         public event EventHandler<PostureStatusEvent> OnPostureStatusEvent;
+        public event EventHandler<ProxyEvent> OnProxyEvent;
+
+        // ProxyLoginViewModel sends SetUserProxy on proxy events, which can arrive before the reply to the last one
+        private readonly SemaphoreSlim _userProxyLock = new SemaphoreSlim(1, 1);
 
         protected override void ShutdownEvent(StatusEvent e) {
             Logger.Debug("Clean shutdown detected from ziti");
@@ -495,6 +500,10 @@ namespace ZitiDesktopEdge.ServiceClient {
                         PostureStatusEvent postureStatusEvent = serializer.Deserialize<PostureStatusEvent>(jsonReader);
                         OnPostureStatusEvent?.Invoke(this, postureStatusEvent);
                         break;
+                    case "proxy":
+                        ProxyEvent proxyEvent = serializer.Deserialize<ProxyEvent>(jsonReader);
+                        OnProxyEvent?.Invoke(this, proxyEvent);
+                        break;
                     default:
                         Logger.Debug("unexpected operation! " + evt.Op);
                         break;
@@ -534,6 +543,43 @@ namespace ZitiDesktopEdge.ServiceClient {
             if (resp?.Code != 0) {
                 Logger.Warn("failed to update interface config. {0} {1}", resp.Message, resp.Error);
                 throw new ServiceException("Failed to update interface config", resp, "Unexpected error.");
+            }
+            return resp;
+        }
+
+        async public Task<SvcResponse> SetProxyAsync(SetProxyPayload proxy) {
+            SvcResponse resp = null;
+            try {
+                await sendDataClientAsync(new SetProxyFunction(proxy));
+                resp = await readDataClientAsync<SvcResponse>(ipcReader);
+            } catch (Exception ex) {
+                Logger.Error(ex, "Unexpected error");
+                CommunicationError(ex);
+                throw;
+            }
+            if (resp?.Code != 0) {
+                Logger.Warn("ziti-edge-tunnel rejected the proxy. {0} {1}", resp?.Message, resp?.Error);
+                throw new ServiceException("Failed to set the proxy", resp, resp?.Error);
+            }
+            return resp;
+        }
+
+        async public Task<SvcResponse> SetUserProxyAsync(SetUserProxyPayload userProxy) {
+            SvcResponse resp = null;
+            await _userProxyLock.WaitAsync();
+            try {
+                await sendDataClientAsync(new SetUserProxyFunction(userProxy));
+                resp = await readDataClientAsync<SvcResponse>(ipcReader);
+            } catch (Exception ex) {
+                Logger.Error(ex, "Unexpected error");
+                CommunicationError(ex);
+                throw;
+            } finally {
+                _userProxyLock.Release();
+            }
+            if (resp?.Code != 0) {
+                Logger.Warn("ziti-edge-tunnel rejected the user's proxy. {0} {1}", resp?.Message, resp?.Error);
+                throw new ServiceException("Failed to set the user's proxy", resp, resp?.Error);
             }
             return resp;
         }

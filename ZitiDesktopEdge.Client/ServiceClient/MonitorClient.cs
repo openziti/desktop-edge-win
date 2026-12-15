@@ -247,5 +247,14 @@ namespace ZitiDesktopEdge.ServiceClient {
                 return await readMonitorClientAsync<SvcResponse>(ipcReader);
             } finally { _rpcLock.Release(); }
         }
+
+        async public Task<SvcResponse> SetProxyAsync(ProxyConfigRequest req) {
+            await _rpcLock.WaitAsync();
+            try {
+                req.Op = "SetProxy";
+                await sendMonitorClientAsync(req);
+                return await readMonitorClientAsync<SvcResponse>(ipcReader, TimeSpan.FromSeconds(10));
+            } finally { _rpcLock.Release(); }
+        }
     }
 }

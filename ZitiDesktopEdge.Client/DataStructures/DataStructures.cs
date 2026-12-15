@@ -243,6 +243,54 @@ namespace ZitiDesktopEdge.DataStructures {
         public SetLogLevelPayload Data { get; set; }
     }
 
+    public class SetProxyPayload {
+        public string Mode { get; set; }
+        public string Url { get; set; }
+    }
+
+    /// <summary>
+    /// ziti-edge-tunnel's Proxy section. Url is the proxy in use: the one SetUserProxy gave, else the saved one.
+    /// WaitingForSystemProxy is true while Mode system waits for SetUserProxy to send the user's proxy,
+    /// ProxyAuthRequired while ziti-edge-tunnel waits for a login after the proxy answered 407.
+    /// </summary>
+    public class ProxyInfo {
+        public const string NoneMode = "none";
+        public const string ManualMode = "manual";
+        public const string SystemMode = "system";
+
+        public string Mode { get; set; }
+        public string Url { get; set; }
+        public bool WaitingForSystemProxy { get; set; }
+        public bool ProxyAuthRequired { get; set; }
+        public bool ProxyLoginRejected { get; set; }
+    }
+
+    /// <summary>A request whose JSON can hold a password, so the IPC clients never log it.</summary>
+    public interface ISecretPayload {
+    }
+
+    public class SetProxyFunction : ServiceFunction, ISecretPayload {
+        public SetProxyFunction(SetProxyPayload proxy) {
+            this.Command = "SetProxy";
+            this.Data = proxy;
+        }
+        public SetProxyPayload Data { get; set; }
+    }
+
+    public class SetUserProxyPayload {
+        public string Url { get; set; }
+        public string Username { get; set; }
+        public string Password { get; set; }
+    }
+
+    public class SetUserProxyFunction : ServiceFunction, ISecretPayload {
+        public SetUserProxyFunction(SetUserProxyPayload userProxy) {
+            this.Command = "SetUserProxy";
+            this.Data = userProxy;
+        }
+        public SetUserProxyPayload Data { get; set; }
+    }
+
     public class ZitiDumpPayloadFunction {
         public string DumpPath { get; set; }
     }
@@ -449,6 +497,7 @@ namespace ZitiDesktopEdge.DataStructures {
         public int ApiPageSize { get; set; }
         public bool L2Enabled { get; set; }
         public string PcapInterface { get; set; }
+        public ProxyInfo Proxy { get; set; }
 
 #if DEBUG
         public void Dump(System.IO.TextWriter writer) {
@@ -536,6 +585,10 @@ namespace ZitiDesktopEdge.DataStructures {
         public string LogLevel { get; set; }
     }
 
+    public class ProxyEvent : ActionEvent {
+        public string Error { get; set; }
+    }
+
     /// <summary>
     /// Inbound IPC request that atomically updates every maintenance-window field. The
     /// monitor service validates the whole payload, then writes settings.json once. Replaces
@@ -553,8 +606,27 @@ namespace ZitiDesktopEdge.DataStructures {
         public MaintenanceWindowMonthlyOrdinal? MonthlyOrdinal { get; set; }
     }
 
+    public enum ProxyMode {
+        None,
+        Manual,
+        System,
+    }
+
+    public class ProxyConfigRequest : ActionEvent, ISecretPayload {
+        public ProxyMode Mode { get; set; }
+        public string Host { get; set; }
+        public int Port { get; set; }
+        /// <summary>The login in a Manual proxy url, saved by ziti-edge-tunnel for every user. Null sends no login.</summary>
+        public string Username { get; set; }
+        /// <summary>Empty for a url with a username and no password.</summary>
+        public string Password { get; set; }
+    }
+
     public class MonitorServiceStatusEvent : SvcResponse {
         public string Status { get; set; }
+        public ProxyMode ProxyMode { get; set; }
+        public string ProxyUrl { get; set; }
+        public bool ProxyLocked { get; set; }
         public string ReleaseStream { get; set; }
         public string AutomaticUpgradeDisabled { get; set; }
         public bool   AutomaticUpgradeDisabledLocked { get; set; }
