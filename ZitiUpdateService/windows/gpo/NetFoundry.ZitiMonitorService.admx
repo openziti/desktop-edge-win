@@ -363,5 +363,30 @@
       </elements>
     </policy>
 
+    <!-- ================================================================
+         Proxy
+         Writes:  HKLM\...\ziti-monitor-service\ProxyMode  (REG_DWORD, 0=None, 1=Manual, 2=System)
+                  HKLM\...\ziti-monitor-service\ProxyHost  (REG_SZ, Manual only)
+                  HKLM\...\ziti-monitor-service\ProxyPort  (REG_DWORD, Manual only)
+         ================================================================ -->
+    <policy name="ZMS_Proxy"
+            class="Machine"
+            displayName="$(string.ZMS_Proxy)"
+            explainText="$(string.ZMS_Proxy_Help)"
+            presentation="$(presentation.ZMS_Proxy)"
+            key="SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for Windows\ziti-monitor-service">
+      <parentCategory ref="CAT_ZitiMonitorService"/>
+      <supportedOn ref="SUPPORTED_ZitiMonitorService"/>
+      <elements>
+        <enum id="ProxyMode_Enum" valueName="ProxyMode" required="true">
+          <item displayName="$(string.ZMS_ProxyMode_None)"><value><decimal value="0"/></value></item>
+          <item displayName="$(string.ZMS_ProxyMode_Manual)"><value><decimal value="1"/></value></item>
+          <item displayName="$(string.ZMS_ProxyMode_System)"><value><decimal value="2"/></value></item>
+        </enum>
+        <text id="ProxyHost_Text" valueName="ProxyHost"/>
+        <decimal id="ProxyPort_Decimal" valueName="ProxyPort" minValue="1" maxValue="65535"/>
+      </elements>
+    </policy>
+
   </policies>
 </policyDefinitions>

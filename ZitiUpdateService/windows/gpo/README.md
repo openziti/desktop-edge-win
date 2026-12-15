@@ -66,6 +66,14 @@ whichever is first), the WMI watcher takes over and the poll-loop stops.
 | Maintenance Window Day Of Month        | `MaintenanceWindowDayOfMonth` | `REG_DWORD`| 1-28, or 32 = last day (Monthly + ByDate) |
 | Maintenance Window Monthly Mode        | `MaintenanceWindowMonthlyMode`| `REG_DWORD`| `0`=ByDate, `1`=ByWeekday (e.g. 3rd Tue) |
 | Maintenance Window Monthly Ordinal     | `MaintenanceWindowMonthlyOrdinal`| `REG_DWORD`| `1`=First..`4`=Fourth, `5`=Last (ByWeekday only) |
+| Configure HTTP Proxy                   | `ProxyMode`                   | `REG_DWORD`| `0`=None, `1`=Manual, `2`=System   |
+| Configure HTTP Proxy                   | `ProxyHost`                   | `REG_SZ`   | host name or IP address (Manual only) |
+| Configure HTTP Proxy                   | `ProxyPort`                   | `REG_DWORD`| 1 to 65535 (Manual only)           |
+
+> **Proxy note.** `ProxyMode` locks the proxy mode, host and port in the UI. Policy cannot set a proxy login:
+> users enter it in the UI, which keeps it in Windows Credential Manager. A Manual policy whose host or port
+> differs from ziti-edge-tunnel's current proxy sets it without a login until the user saves one. System
+> takes each user's static Windows proxy when the UI starts in their session.
 
 > **Format note.** Policy values that represent durations (`UpdateTimer`, `InstallationReminder`,
 > `InstallationCritical`) are stored as **seconds** in the registry. The same settings in `App.config` use
