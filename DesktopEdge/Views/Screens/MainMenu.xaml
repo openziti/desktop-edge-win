@@ -25,6 +25,10 @@
              PreviewMouseDown="MainUI_PreviewMouseDown"
              d:DesignHeight="400" d:DesignWidth="400" Margin="1,1,1,1">
 
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
+    </UserControl.Resources>
+
     <Grid>
         <Rectangle Margin="10,10,10,10" Fill="White" RadiusY="10" RadiusX="10" ClipToBounds="True"></Rectangle>
 
@@ -295,6 +299,12 @@
                 </StackPanel>
 
                 <StackPanel Name="ConfigItems" Visibility="Collapsed" Orientation="Vertical" HorizontalAlignment="Stretch">
+                    <Border x:Name="ProxyManagedBanner" Visibility="{Binding ProxyLocked,Converter={StaticResource BoolToVisibility}}"
+                            Background="#1a3a6e" CornerRadius="5" Margin="0,0,0,4" Padding="10,7">
+                        <TextBlock Foreground="White" FontSize="12" TextWrapping="Wrap">
+                            &#x1F512; Proxy managed by your organization
+                        </TextBlock>
+                    </Border>
                     <local:MenuEditItem x:Name="ConfigIp" HorizontalAlignment="Stretch" Width="Auto" Label="IPv4 Address:"></local:MenuEditItem>
                     <local:MenuEditItem x:Name="ConfigSubnet" HorizontalAlignment="Stretch" Width="Auto" Label="Subnet Mask:"></local:MenuEditItem>
                     <local:MenuEditItem x:Name="ConfigMtu" HorizontalAlignment="Stretch" Width="Auto" Label="MTU:"></local:MenuEditItem>
@@ -304,6 +314,7 @@
                     <local:MenuEditItem x:Name="ConfigL2Enabled" HorizontalAlignment="Stretch" Width="Auto" Label="L2 Enabled:"></local:MenuEditItem>
                     <local:MenuEditItem x:Name="ConfigUsePcap" HorizontalAlignment="Stretch" Width="Auto" Label="Use Pcap:"></local:MenuEditItem>
                     <local:MenuEditItem x:Name="ConfigPcapInterface" HorizontalAlignment="Stretch" Width="Auto" Label="Pcap Interface:"></local:MenuEditItem>
+                    <local:MenuEditItem x:Name="ConfigProxy" HorizontalAlignment="Stretch" Width="Auto" Label="{Binding ProxyLabel}" Value="{Binding ActiveProxyText}"></local:MenuEditItem>
                     <local:StyledButton x:Name="EditButton" OnClick="ShowEdit_Click" Label="Edit Values" Grid.Row="8" Margin="0,20,0,0"></local:StyledButton>
                 </StackPanel>
                 <ScrollViewer Name="IdListScrollView" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Auto" CanContentScroll="True" ClipToBounds="True" Visibility="Collapsed">
@@ -325,7 +336,7 @@
         <Rectangle x:Name="ModalBg" MouseDown="Window_MouseDown" Margin="10,10,10,10" Fill="Black" RadiusY="10" RadiusX="10" Opacity="0" Visibility="Collapsed"></Rectangle>
 
         <!-- Modal For modifying the config data -->
-        <Grid x:Name="EditArea" Visibility="Collapsed" Height="520" Margin="0,0,0,0">
+        <Grid x:Name="EditArea" Visibility="Collapsed" Height="550" Margin="0,0,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"></ColumnDefinition>
             </Grid.ColumnDefinitions>
@@ -339,73 +350,178 @@
                     <SolidColorBrush Color="#FFFFFF" Opacity="0.97"/>
                 </Rectangle.Fill>
             </Rectangle>
-            <StackPanel x:Name="DetailPanel" Grid.Column="0" Orientation="Vertical" Margin="20,20,20,20" VerticalAlignment="Center" FocusVisualStyle="{x:Null}">
+            <StackPanel x:Name="DetailPanel" Grid.Column="0" Orientation="Vertical" Margin="24,58,24,20" VerticalAlignment="Top" FocusVisualStyle="{x:Null}" Grid.IsSharedSizeScope="True">
+                <StackPanel.Resources>
+                    <Style x:Key="FormComboBox" TargetType="{x:Type ComboBox}" BasedOn="{StaticResource ComboStyle}">
+                        <Setter Property="Height" Value="32"/>
+                        <Setter Property="Padding" Value="6,0"/>
+                        <Setter Property="VerticalContentAlignment" Value="Center"/>
+                        <Setter Property="FontSize" Value="13"/>
+                        <Setter Property="Foreground" Value="Black"/>
+                        <Setter Property="BorderBrush" Value="#FFACACAC"/>
+                        <Setter Property="FontFamily" Value="pack://application:,,,/Assets/Fonts/#Open Sans"/>
+                    </Style>
+                    <Style x:Key="FormPlaceholder" TargetType="{x:Type TextBlock}">
+                        <Setter Property="IsHitTestVisible" Value="False"/>
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Setter Property="VerticalAlignment" Value="Center"/>
+                        <Setter Property="Margin" Value="9,0,0,0"/>
+                        <Setter Property="FontSize" Value="13"/>
+                        <Setter Property="Foreground" Value="#A0A0A0"/>
+                        <Setter Property="FontFamily" Value="pack://application:,,,/Assets/Fonts/#Open Sans"/>
+                    </Style>
+                    <Style x:Key="FormCheckBox" TargetType="{x:Type CheckBox}">
+                        <Setter Property="Margin" Value="0,0,0,5"/>
+                        <Setter Property="FontSize" Value="13"/>
+                        <Setter Property="FontFamily" Value="pack://application:,,,/Assets/Fonts/#Open Sans"/>
+                        <Setter Property="VerticalContentAlignment" Value="Center"/>
+                    </Style>
+                </StackPanel.Resources>
 
-                <Label Content="IP Address" Padding="10,0,0,0"  FontWeight="Bold" FontSize="14" FontFamily="pack://application:,,,/Assets/Fonts/#Open Sans" Foreground="Black"></Label>
-                <TextBox x:Name="ConfigIpNew" Padding="10" Margin="10,10,10,10" Height="40" BorderThickness="1" TextAlignment="Left" FontSize="14" Foreground="Black" FontFamily="pack://application:,,,/Assets/Fonts/#Open Sans">
-                    <TextBox.Resources>
-                        <Style TargetType="{x:Type Border}">
-                            <Setter Property="CornerRadius" Value="7"/>
-                        </Style>
-                    </TextBox.Resources>
-                </TextBox>
+                <Grid Style="{StaticResource FormRow}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="ConfigLabel"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Label Content="IP Address:" Style="{StaticResource FormLabel}"/>
+                    <TextBox x:Name="ConfigIpNew" Grid.Column="1" Style="{StaticResource FormTextBox}"/>
+                </Grid>
 
-                <Label Content="Subnet Mask" Padding="10,0,0,0" FontWeight="Bold" FontSize="14" FontFamily="pack://application:,,,/Assets/Fonts/#Open Sans" Foreground="Black"></Label>
-                <ComboBox x:Name="ConfigMaskNew" Padding="10" Margin="10,10,10,10" FontSize="14" Height="40" FontFamily="pack://application:,,,/Assets/Fonts/#Open Sans" Foreground="Black" BorderBrush="#FFACACAC" Style="{DynamicResource ComboStyle}">
-                    <ComboBoxItem Content="/1 - 128.0.0.0" Tag="1" IsSelected="True"/>
-                    <ComboBoxItem Content="/2 - 192.0.0.0" Tag="2"/>
-                    <ComboBoxItem Content="/3 - 224.0.0.0" Tag="3"/>
-                    <ComboBoxItem Content="/4 - 240.0.0.0" Tag="4"/>
-                    <ComboBoxItem Content="/5 - 248.0.0.0" Tag="5"/>
-                    <ComboBoxItem Content="/6 - 252.0.0.0" Tag="6"/>
-                    <ComboBoxItem Content="/7 - 254.0.0.0" Tag="7"/>
-                    <ComboBoxItem Content="/8 - 255.0.0.0" Tag="8"/>
-                    <ComboBoxItem Content="/9 - 255.128.0.0" Tag="9"/>
-                    <ComboBoxItem Content="/10 - 255.192.0.0" Tag="10"/>
-                    <ComboBoxItem Content="/11 - 255.224.0.0" Tag="11"/>
-                    <ComboBoxItem Content="/12 - 255.240.0.0" Tag="12"/>
-                    <ComboBoxItem Content="/13 - 255.248.0.0" Tag="13"/>
-                    <ComboBoxItem Content="/14 - 255.252.0.0" Tag="14"/>
-                    <ComboBoxItem Content="/15 - 255.254.0.0" Tag="15"/>
-                    <ComboBoxItem Content="/16 - 255.255.0.0" Tag="16"/>
-                    <ComboBoxItem Content="/17 - 255.255.128.0" Tag="17"/>
-                    <ComboBoxItem Content="/18 - 255.255.192.0" Tag="18"/>
-                    <ComboBoxItem Content="/19 - 255.255.224.0" Tag="19"/>
-                    <ComboBoxItem Content="/20 - 255.255.240.0" Tag="20"/>
-                    <ComboBoxItem Content="/21 - 255.255.248.0" Tag="21"/>
-                    <ComboBoxItem Content="/22 - 255.255.252.0" Tag="22"/>
-                    <ComboBoxItem Content="/23 - 255.255.254.0" Tag="23"/>
-                    <ComboBoxItem Content="/24 - 255.255.255.0" Tag="24"/>
-                    <ComboBoxItem Content="/25 - 255.255.255.128" Tag="25"/>
-                    <ComboBoxItem Content="/26 - 255.255.255.192" Tag="26"/>
-                    <ComboBoxItem Content="/27 - 255.255.255.224" Tag="27"/>
-                    <ComboBoxItem Content="/28 - 255.255.255.240" Tag="28"/>
-                    <ComboBoxItem Content="/29 - 255.255.255.248" Tag="29"/>
-                    <ComboBoxItem Content="/30 - 255.255.255.252" Tag="30"/>
-                    <ComboBoxItem Content="/31 - 255.255.255.254" Tag="31"/>
-                    <ComboBoxItem Content="/32 - 255.255.255.255" Tag="32"/>
-                </ComboBox>
+                <Grid Style="{StaticResource FormRow}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="ConfigLabel"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Label Content="Subnet Mask:" Style="{StaticResource FormLabel}"/>
+                    <ComboBox x:Name="ConfigMaskNew" Grid.Column="1" Style="{StaticResource FormComboBox}">
+                        <ComboBoxItem Content="/1 - 128.0.0.0" Tag="1" IsSelected="True"/>
+                        <ComboBoxItem Content="/2 - 192.0.0.0" Tag="2"/>
+                        <ComboBoxItem Content="/3 - 224.0.0.0" Tag="3"/>
+                        <ComboBoxItem Content="/4 - 240.0.0.0" Tag="4"/>
+                        <ComboBoxItem Content="/5 - 248.0.0.0" Tag="5"/>
+                        <ComboBoxItem Content="/6 - 252.0.0.0" Tag="6"/>
+                        <ComboBoxItem Content="/7 - 254.0.0.0" Tag="7"/>
+                        <ComboBoxItem Content="/8 - 255.0.0.0" Tag="8"/>
+                        <ComboBoxItem Content="/9 - 255.128.0.0" Tag="9"/>
+                        <ComboBoxItem Content="/10 - 255.192.0.0" Tag="10"/>
+                        <ComboBoxItem Content="/11 - 255.224.0.0" Tag="11"/>
+                        <ComboBoxItem Content="/12 - 255.240.0.0" Tag="12"/>
+                        <ComboBoxItem Content="/13 - 255.248.0.0" Tag="13"/>
+                        <ComboBoxItem Content="/14 - 255.252.0.0" Tag="14"/>
+                        <ComboBoxItem Content="/15 - 255.254.0.0" Tag="15"/>
+                        <ComboBoxItem Content="/16 - 255.255.0.0" Tag="16"/>
+                        <ComboBoxItem Content="/17 - 255.255.128.0" Tag="17"/>
+                        <ComboBoxItem Content="/18 - 255.255.192.0" Tag="18"/>
+                        <ComboBoxItem Content="/19 - 255.255.224.0" Tag="19"/>
+                        <ComboBoxItem Content="/20 - 255.255.240.0" Tag="20"/>
+                        <ComboBoxItem Content="/21 - 255.255.248.0" Tag="21"/>
+                        <ComboBoxItem Content="/22 - 255.255.252.0" Tag="22"/>
+                        <ComboBoxItem Content="/23 - 255.255.254.0" Tag="23"/>
+                        <ComboBoxItem Content="/24 - 255.255.255.0" Tag="24"/>
+                        <ComboBoxItem Content="/25 - 255.255.255.128" Tag="25"/>
+                        <ComboBoxItem Content="/26 - 255.255.255.192" Tag="26"/>
+                        <ComboBoxItem Content="/27 - 255.255.255.224" Tag="27"/>
+                        <ComboBoxItem Content="/28 - 255.255.255.240" Tag="28"/>
+                        <ComboBoxItem Content="/29 - 255.255.255.248" Tag="29"/>
+                        <ComboBoxItem Content="/30 - 255.255.255.252" Tag="30"/>
+                        <ComboBoxItem Content="/31 - 255.255.255.254" Tag="31"/>
+                        <ComboBoxItem Content="/32 - 255.255.255.255" Tag="32"/>
+                    </ComboBox>
+                </Grid>
 
-                <Label Content="Api Page Size (10-500)" Padding="10,0,0,0" FontWeight="Bold" FontSize="14" FontFamily="pack://application:,,,/Assets/Fonts/#Open Sans" Foreground="Black"></Label>
-                <TextBox x:Name="ConfigePageSizeNew" Padding="10" Margin="10,10,10,10" Height="40" BorderThickness="1" TextAlignment="Left" FontSize="14" Foreground="Black" FontFamily="pack://application:,,,/Assets/Fonts/#Open Sans" KeyDown="ConfigePageSizeNew_KeyDown" LostFocus="ConfigePageSizeNew_LostFocus">
-                    <TextBox.Resources>
-                        <Style TargetType="{x:Type Border}">
-                            <Setter Property="CornerRadius" Value="7"/>
-                        </Style>
-                    </TextBox.Resources>
-                </TextBox>
+                <Grid Style="{StaticResource FormRow}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="ConfigLabel"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Label Content="Api Page Size:" Style="{StaticResource FormLabel}"/>
+                    <Label Grid.Column="1" Content="10 to 500" Margin="80,0,0,0" Padding="8,0,0,0" VerticalAlignment="Center" FontSize="12" Foreground="#777777" FontFamily="pack://application:,,,/Assets/Fonts/#Open Sans"/>
+                    <TextBox x:Name="ConfigePageSizeNew" Grid.Column="1" Width="80" HorizontalAlignment="Left" Style="{StaticResource FormTextBox}" KeyDown="ConfigePageSizeNew_KeyDown" LostFocus="ConfigePageSizeNew_LostFocus"/>
+                </Grid>
 
-                <CheckBox x:Name="AddDnsNew" Content="Add DNS" IsChecked="True" Margin="10" Visibility="Visible"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="ConfigLabel"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="1" Margin="0,4,0,0">
+                        <CheckBox x:Name="AddDnsNew" Content="Add DNS" IsChecked="True" Style="{StaticResource FormCheckBox}"/>
+                        <CheckBox Content="L2 Enabled" IsChecked="{Binding L2Enabled}" Style="{StaticResource FormCheckBox}"/>
+                        <CheckBox Content="Use Pcap" IsChecked="{Binding UsePcap}" IsEnabled="{Binding L2Enabled}" Style="{StaticResource FormCheckBox}"/>
+                    </StackPanel>
+                </Grid>
 
-                <CheckBox Content="L2 Enabled" IsChecked="{Binding L2Enabled}" Margin="10" Visibility="Visible"/>
-                <CheckBox Content="Use Pcap" IsChecked="{Binding UsePcap}" IsEnabled="{Binding L2Enabled}" Margin="10" Visibility="Visible"/>
+                <Grid Style="{StaticResource FormRow}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="ConfigLabel"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Label Content="Pcap Interface:" Style="{StaticResource FormLabel}"/>
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding PcapInterfaces}" SelectedItem="{Binding SelectedPcapInterface}" IsEnabled="{Binding IsPcapDropdownEnabled}" Style="{StaticResource FormComboBox}"/>
+                </Grid>
 
-                <Label Content="Pcap Interface" Padding="10,0,0,0" FontWeight="Bold" FontSize="14" FontFamily="pack://application:,,,/Assets/Fonts/#Open Sans" Foreground="Black"></Label>
-                <ComboBox ItemsSource="{Binding PcapInterfaces}" SelectedItem="{Binding SelectedPcapInterface}" IsEnabled="{Binding IsPcapDropdownEnabled}" Padding="10" Margin="10,10,10,10" FontSize="14" Height="40" FontFamily="pack://application:,,,/Assets/Fonts/#Open Sans" Foreground="Black" BorderBrush="#FFACACAC" Style="{DynamicResource ComboStyle}"/>
-
-                <local:StyledButton x:Name="SaveConfigButton" OnClick="SaveConfig_Click" Label="Save" Grid.Row="8"></local:StyledButton>
-
+                <StackPanel x:Name="ProxyEditFields">
+                    <Grid Style="{StaticResource FormRow}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="ConfigLabel"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Content="{Binding ProxyLabel}" Style="{StaticResource FormLabel}"/>
+                        <ComboBox x:Name="ProxyModeNew" Grid.Column="1" ItemsSource="{Binding ProxyModes}" SelectedItem="{Binding SelectedProxyMode}" IsEnabled="{Binding IsProxyModeEditable}" Style="{StaticResource FormComboBox}"/>
+                        <local:StyledButton x:Name="TestProxyButton" Grid.Column="2" Width="110" Margin="6,0,0,0" VerticalAlignment="Center" ButtonMargin="0" OnClick="TestProxy_Click" Label="Test Proxy" Visibility="{Binding ShowsProxyFields, Converter={StaticResource BoolToVisibility}}"></local:StyledButton>
+                    </Grid>
+                    <Grid Style="{StaticResource FormRow}" Visibility="{Binding ShowsProxyFields, Converter={StaticResource BoolToVisibility}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="ConfigLabel"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="72"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Content="Host:" Style="{StaticResource FormLabel}"/>
+                        <TextBox x:Name="ProxyHostNew" Grid.Column="1" Text="{Binding ProxyHost, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsProxyEndpointEditable}" Style="{StaticResource FormTextBox}"/>
+                        <TextBlock Grid.Column="1" Text="proxy.example.com">
+                            <TextBlock.Style>
+                                <Style TargetType="{x:Type TextBlock}" BasedOn="{StaticResource FormPlaceholder}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Text, ElementName=ProxyHostNew}" Value="">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBox x:Name="ProxyPortNew" Grid.Column="2" Margin="6,0,0,0" Text="{Binding ProxyPort, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsProxyPortEditable}" Style="{StaticResource FormTextBox}"/>
+                        <TextBlock Grid.Column="2" Margin="15,0,0,0" Text="8080">
+                            <TextBlock.Style>
+                                <Style TargetType="{x:Type TextBlock}" BasedOn="{StaticResource FormPlaceholder}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Text, ElementName=ProxyPortNew}" Value="">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+                    <Grid Style="{StaticResource FormRow}" Visibility="{Binding ShowsProxyFields, Converter={StaticResource BoolToVisibility}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="ConfigLabel"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Content="Username:" Style="{StaticResource FormLabel}"/>
+                        <TextBox x:Name="ProxyUsernameNew" Grid.Column="1" Text="{Binding ProxyUsername, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormTextBox}"/>
+                    </Grid>
+                    <Grid Style="{StaticResource FormRow}" Visibility="{Binding ShowsProxyFields, Converter={StaticResource BoolToVisibility}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="ConfigLabel"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Content="Password:" Style="{StaticResource FormLabel}"/>
+                        <PasswordBox x:Name="ProxyPasswordNew" Grid.Column="1" PasswordChanged="ProxyPassword_Changed" Style="{StaticResource FormPasswordBox}"/>
+                    </Grid>
+                </StackPanel>
             </StackPanel>
+            <local:StyledButton x:Name="SaveConfigButton" OnClick="SaveConfig_Click" Label="Save" VerticalAlignment="Bottom" Margin="20,0,20,22"></local:StyledButton>
             <Image Source="/Assets/Images/closeBlack.png" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="0,40,40,0" Width="10" Height="10" Cursor="Hand" MouseUp="CloseEditConfig"></Image>
         </Grid>
 
