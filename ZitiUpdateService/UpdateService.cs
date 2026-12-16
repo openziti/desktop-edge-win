@@ -481,7 +481,11 @@ namespace ZitiUpdateService {
                 dataClient.SetProxyAsync(proxy).GetAwaiter().GetResult();
             } catch (ServiceException ex) {
                 Logger.Error(ex, "ziti-edge-tunnel did not set the proxy");
-                return new SvcResponse { Code = (int)ErrorCodes.COULD_NOT_SET_PROXY, Error = $"{ex.Message} {ex.AdditionalInfo}", Message = "Failure" };
+                string refusal = ex.AdditionalInfo;
+                if (string.IsNullOrEmpty(refusal)) {
+                    refusal = ex.Message;
+                }
+                return new SvcResponse { Code = (int)ErrorCodes.COULD_NOT_SET_PROXY, Error = refusal, Message = "Failure" };
             } catch (IOException ex) {
                 Logger.Error(ex, "could not send the proxy to ziti-edge-tunnel");
                 return new SvcResponse { Code = (int)ErrorCodes.COULD_NOT_SET_PROXY, Error = "could not send the proxy to ziti-edge-tunnel, is it running?", Message = "Failure" };
@@ -503,48 +507,53 @@ namespace ZitiUpdateService {
         /// Moves ziti-edge-tunnel to the Group Policy proxy when it differs.
         /// </summary>
         private void ApplyProxyPolicy() {
-            ProxyMode? policyMode = PolicySettings.PolicyProxyMode;
-            if (!policyMode.HasValue) {
-                return;
-            }
-            TunnelStatus status = zetStatus;
-            if (status == null) {
-                Logger.Info("the Group Policy proxy waits for the first ziti-edge-tunnel status event");
-                return;
-            }
-            bool savedProxyMatches;
-            SetProxyPayload proxy;
-            if (policyMode.Value == ProxyMode.Manual) {
-                string policyProxyUrl = ProxyEndpoint.FormatUrl(PolicySettings.PolicyProxyHost, PolicySettings.PolicyProxyPort.Value);
-                proxy = new SetProxyPayload { Mode = ProxyInfo.ManualMode, Url = policyProxyUrl };
-                string savedProxyUrl = ExtractManualProxyUrl(status.Proxy);
-                if (savedProxyUrl == null) {
-                    savedProxyMatches = false;
-                } else {
-                    Uri savedUri;
-                    try {
-                        savedUri = new Uri(savedProxyUrl);
-                    } catch (UriFormatException ex) {
-                        Logger.Error(ex, "Group Policy proxy not applied: ziti-edge-tunnel's saved proxy {proxyUrl} is not a URL", savedProxyUrl);
-                        return;
-                    }
-                    Uri policyUri = new Uri(policyProxyUrl);
-                    savedProxyMatches = string.Equals(savedUri.Host, policyUri.Host, StringComparison.OrdinalIgnoreCase) && savedUri.Port == policyUri.Port;
+            // this runs in Task.Run with nobody awaiting it, so an exception left here is never logged
+            try {
+                ProxyMode? policyMode = PolicySettings.PolicyProxyMode;
+                if (!policyMode.HasValue) {
+                    return;
                 }
-            } else if (policyMode.Value == ProxyMode.System) {
-                proxy = new SetProxyPayload { Mode = ProxyInfo.SystemMode, Url = null };
-                savedProxyMatches = status.Proxy != null && status.Proxy.Mode == ProxyInfo.SystemMode;
-            } else {
-                proxy = new SetProxyPayload { Mode = ProxyInfo.NoneMode, Url = null };
-                savedProxyMatches = status.Proxy == null;
-            }
-            if (savedProxyMatches) {
-                return;
-            }
-            Logger.Info("applying the Group Policy proxy, mode {proxyMode}", policyMode.Value);
-            SvcResponse resp = SendProxyToZiti(policyMode.Value, proxy);
-            if (resp.Code != 0) {
-                Logger.Error("could not apply the Group Policy proxy: {error}", resp.Error);
+                TunnelStatus status = zetStatus;
+                if (status == null) {
+                    Logger.Info("the Group Policy proxy waits for the first ziti-edge-tunnel status event");
+                    return;
+                }
+                bool savedProxyMatches;
+                SetProxyPayload proxy;
+                if (policyMode.Value == ProxyMode.Manual) {
+                    string policyProxyUrl = ProxyEndpoint.FormatUrl(PolicySettings.PolicyProxyHost, PolicySettings.PolicyProxyPort.Value);
+                    proxy = new SetProxyPayload { Mode = ProxyInfo.ManualMode, Url = policyProxyUrl };
+                    string savedProxyUrl = ExtractManualProxyUrl(status.Proxy);
+                    if (savedProxyUrl == null) {
+                        savedProxyMatches = false;
+                    } else {
+                        Uri savedUri;
+                        try {
+                            savedUri = new Uri(savedProxyUrl);
+                        } catch (UriFormatException ex) {
+                            Logger.Error(ex, "Group Policy proxy not applied: ziti-edge-tunnel's saved proxy {proxyUrl} is not a URL", savedProxyUrl);
+                            return;
+                        }
+                        Uri policyUri = new Uri(policyProxyUrl);
+                        savedProxyMatches = string.Equals(savedUri.Host, policyUri.Host, StringComparison.OrdinalIgnoreCase) && savedUri.Port == policyUri.Port;
+                    }
+                } else if (policyMode.Value == ProxyMode.System) {
+                    proxy = new SetProxyPayload { Mode = ProxyInfo.SystemMode, Url = null };
+                    savedProxyMatches = status.Proxy != null && status.Proxy.Mode == ProxyInfo.SystemMode;
+                } else {
+                    proxy = new SetProxyPayload { Mode = ProxyInfo.NoneMode, Url = null };
+                    savedProxyMatches = status.Proxy == null;
+                }
+                if (savedProxyMatches) {
+                    return;
+                }
+                Logger.Info("applying the Group Policy proxy, mode {proxyMode}", policyMode.Value);
+                SvcResponse resp = SendProxyToZiti(policyMode.Value, proxy);
+                if (resp.Code != 0) {
+                    Logger.Error("could not apply the Group Policy proxy: {error}", resp.Error);
+                }
+            } catch (Exception ex) {
+                Logger.Error(ex, "could not apply the Group Policy proxy");
             }
         }
 

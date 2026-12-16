@@ -37,6 +37,8 @@ namespace Ziti.Desktop.Edge.Utils {
     internal static class SystemProxy {
         internal const string NoProxyText = "No system proxy is set.";
 
+        private const int ErrorFileNotFound = 2;
+
         private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
 
         [StructLayout(LayoutKind.Sequential)]
@@ -72,7 +74,12 @@ namespace Ziti.Desktop.Edge.Utils {
         private static DnsEndPoint ReadCurrentUserStaticProxy() {
             WinHttpCurrentUserIEProxyConfig proxyConfig = new WinHttpCurrentUserIEProxyConfig();
             if (!WinHttpGetIEProxyConfigForCurrentUser(ref proxyConfig)) {
-                throw new Win32Exception(Marshal.GetLastWin32Error(), "WinHttpGetIEProxyConfigForCurrentUser failed");
+                int error = Marshal.GetLastWin32Error();
+                // the user has no Internet Explorer proxy settings at all
+                if (error == ErrorFileNotFound) {
+                    return null;
+                }
+                throw new Win32Exception(error, "WinHttpGetIEProxyConfigForCurrentUser failed");
             }
             try {
                 string proxyList = Marshal.PtrToStringUni(proxyConfig.lpszProxy);

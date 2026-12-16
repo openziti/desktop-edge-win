@@ -55,16 +55,25 @@ namespace ZitiDesktopEdge.ViewModels {
         public ProxyMode SelectedProxyMode {
             get => _selectedProxyMode;
             set {
-                _selectedProxyMode = value;
-                OnPropertyChanged(nameof(SelectedProxyMode));
-                OnPropertyChanged(nameof(IsProxyEndpointEditable));
-                OnPropertyChanged(nameof(IsProxyPortEditable));
-                OnPropertyChanged(nameof(ShowsProxyFields));
-                _systemProxyError = null;
-                if (value == ProxyMode.System) {
-                    FillFieldsFromSystemProxy();
+                string systemProxyText = SelectProxyMode(value);
+                if (systemProxyText != null) {
+                    OnShowBlurb?.Invoke(systemProxyText);
                 }
             }
+        }
+
+        /// <summary>The system proxy lookup's error or "no proxy" text for the user, or null.</summary>
+        private string SelectProxyMode(ProxyMode mode) {
+            _selectedProxyMode = mode;
+            OnPropertyChanged(nameof(SelectedProxyMode));
+            OnPropertyChanged(nameof(IsProxyEndpointEditable));
+            OnPropertyChanged(nameof(IsProxyPortEditable));
+            OnPropertyChanged(nameof(ShowsProxyFields));
+            _systemProxyError = null;
+            if (mode != ProxyMode.System) {
+                return null;
+            }
+            return FillFieldsFromSystemProxy();
         }
 
         private bool IsManualProxy => SelectedProxyMode == ProxyMode.Manual;
@@ -180,7 +189,9 @@ namespace ZitiDesktopEdge.ViewModels {
                 if (SelectedProxyMode == ProxyMode.None) {
                     return null;
                 }
-                if (SelectedProxyMode == ProxyMode.System && _systemProxyError != null) {
+                // a save that keeps System mode does not need the system proxy, so only a switch to System is blocked
+                bool switchesToSystemProxy = SelectedProxyMode == ProxyMode.System && _activeProxyMode != ProxyMode.System;
+                if (switchesToSystemProxy && _systemProxyError != null) {
                     return _systemProxyError;
                 }
                 if (IsManualProxy && HostIsUrl) {
@@ -195,7 +206,7 @@ namespace ZitiDesktopEdge.ViewModels {
                     if (ProxyHost.Contains("@")) {
                         return "Start a proxy url with http://.";
                     }
-                    if (ProxyHost.Trim().Length == 0) {
+                    if (ProxyHost.Trim().Trim('[', ']').Length == 0) {
                         return "Enter a proxy host.";
                     }
                     if (ProxyPortNumber == null) {
@@ -228,7 +239,11 @@ namespace ZitiDesktopEdge.ViewModels {
 
         public void ResetFields() {
             if (_activeProxyMode == ProxyMode.System) {
-                SelectedProxyMode = ProxyMode.System;
+                SelectProxyMode(ProxyMode.System);
+                // each open would repeat "no system proxy" for nothing, but a lookup error still needs fixing
+                if (_systemProxyError != null) {
+                    OnShowBlurb?.Invoke(_systemProxyError);
+                }
             } else if (_activeProxyUrl == null) {
                 SelectedProxyMode = ProxyMode.None;
                 ProxyHost = "";
@@ -272,24 +287,23 @@ namespace ZitiDesktopEdge.ViewModels {
             FillLogin(savedLogin);
         }
 
-        private void FillFieldsFromSystemProxy() {
+        private string FillFieldsFromSystemProxy() {
             ProxyHost = "";
             ProxyPort = "";
             FillLogin(null);
             ProxyLookup lookup = SystemProxy.LookUpCurrentUserStaticProxy();
             if (lookup.ErrorText != null) {
                 _systemProxyError = lookup.ErrorText;
-                OnShowBlurb?.Invoke(_systemProxyError);
-                return;
+                return _systemProxyError;
             }
             if (lookup.Proxy == null) {
-                OnShowBlurb?.Invoke(SystemProxy.NoProxyText);
-                return;
+                return SystemProxy.NoProxyText;
             }
             DnsEndPoint systemProxy = lookup.Proxy;
             ProxyHost = systemProxy.Host;
             ProxyPort = systemProxy.Port.ToString();
             FillLoginFromStore(systemProxy.Host, systemProxy.Port);
+            return null;
         }
 
         public async Task<bool> SaveIfChangedAsync() {
@@ -342,10 +356,11 @@ namespace ZitiDesktopEdge.ViewModels {
                     return ProxyEndpoint.ParseEndpoint(ProxyHost.Trim());
                 }
                 int? port = ProxyPortNumber;
-                if (ProxyHost.Trim().Length == 0 || port == null) {
+                string host = ProxyHost.Trim().Trim('[', ']');
+                if (host.Length == 0 || port == null) {
                     return null;
                 }
-                return new DnsEndPoint(ProxyHost.Trim().Trim('[', ']'), port.Value);
+                return new DnsEndPoint(host, port.Value);
             }
         }
 
@@ -411,14 +426,18 @@ namespace ZitiDesktopEdge.ViewModels {
         }
 
         private async Task TestAsync() {
+            if (SelectedProxyMode == ProxyMode.System && _systemProxyError != null) {
+                OnShowBlurb?.Invoke(_systemProxyError);
+                return;
+            }
+            string inputError = InputError;
+            if (inputError != null) {
+                OnShowBlurb?.Invoke(inputError);
+                return;
+            }
             string username = ProxyUsername;
             string password = ProxyPassword;
             if (HostIsUrl) {
-                string inputError = InputError;
-                if (inputError != null) {
-                    OnShowBlurb?.Invoke(inputError);
-                    return;
-                }
                 // a saved url passes InputError with its password masked, but the test needs the real one
                 if (ProxyEndpoint.HasMaskedPassword(ProxyHost.Trim())) {
                     OnShowBlurb?.Invoke("Type the proxy password in the url to test.");

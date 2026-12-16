@@ -57,8 +57,9 @@ namespace ZitiDesktopEdge.ServiceClient {
         public event EventHandler<PostureStatusEvent> OnPostureStatusEvent;
         public event EventHandler<ProxyEvent> OnProxyEvent;
 
-        // ProxyLoginViewModel sends SetUserProxy on proxy events, which can arrive before the reply to the last one
-        private readonly SemaphoreSlim _userProxyLock = new SemaphoreSlim(1, 1);
+        // Held from a request's send until its reply is read. Proxy events send SetUserProxy while another request
+        // can be waiting on ipcReader, and two reads at once take each other's reply.
+        private readonly SemaphoreSlim _rpcLock = new SemaphoreSlim(1, 1);
 
         protected override void ShutdownEvent(StatusEvent e) {
             Logger.Debug("Clean shutdown detected from ziti");
@@ -218,11 +219,21 @@ namespace ZitiDesktopEdge.ServiceClient {
         }
 
         async private Task sendDataClientAsync(object objtoSend) {
-            await sendAsync("data", objtoSend);
+            await _rpcLock.WaitAsync();
+            try {
+                await sendAsync("data", objtoSend);
+            } catch {
+                _rpcLock.Release();
+                throw;
+            }
         }
 
         async protected Task<T> readDataClientAsync<T>(StreamReader reader) where T : SvcResponse {
-            return await readAsync<T>("data", reader, DefaultReadTimeout);
+            try {
+                return await readAsync<T>("data", reader, DefaultReadTimeout);
+            } finally {
+                _rpcLock.Release();
+            }
         }
 
         async public Task<ZitiTunnelStatus> GetStatusAsync() {
@@ -566,7 +577,6 @@ namespace ZitiDesktopEdge.ServiceClient {
 
         async public Task<SvcResponse> SetUserProxyAsync(SetUserProxyPayload userProxy) {
             SvcResponse resp = null;
-            await _userProxyLock.WaitAsync();
             try {
                 await sendDataClientAsync(new SetUserProxyFunction(userProxy));
                 resp = await readDataClientAsync<SvcResponse>(ipcReader);
@@ -574,8 +584,6 @@ namespace ZitiDesktopEdge.ServiceClient {
                 Logger.Error(ex, "Unexpected error");
                 CommunicationError(ex);
                 throw;
-            } finally {
-                _userProxyLock.Release();
             }
             if (resp?.Code != 0) {
                 Logger.Warn("ziti-edge-tunnel rejected the user's proxy. {0} {1}", resp?.Message, resp?.Error);
