@@ -69,5 +69,17 @@ namespace ZitiDesktopEdge.Properties {
                 this["SettingsUpgradeRequired"] = value;
             }
         }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("None")]
+        public string ProxyMode {
+            get {
+                return ((string)(this["ProxyMode"]));
+            }
+            set {
+                this["ProxyMode"] = value;
+            }
+        }
     }
 }

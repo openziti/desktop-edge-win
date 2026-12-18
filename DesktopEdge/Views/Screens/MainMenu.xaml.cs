@@ -71,6 +71,7 @@ namespace ZitiDesktopEdge {
 
         private ZDEWViewState state;
         private ManagedSettingsViewModel policyViewModel;
+        private ProxySettingsViewModel proxyViewModel;
 
         public bool ShowUnexpectedFailure { get; set; }
 
@@ -200,6 +201,11 @@ namespace ZitiDesktopEdge {
             Application.Current.MainWindow.Title = "Ziti Desktop Edge";
             state = (ZDEWViewState)Application.Current.Properties["ZDEWViewState"];
             policyViewModel = (ManagedSettingsViewModel)Application.Current.Properties["ManagedSettingsViewModel"];
+            proxyViewModel = (ProxySettingsViewModel)Application.Current.Properties["ProxySettingsViewModel"];
+            ConfigProxy.DataContext = proxyViewModel;
+            ProxyEditFields.DataContext = proxyViewModel;
+            proxyViewModel.PropertyChanged += CopyProxyPasswordToBox;
+            proxyViewModel.OnShowBlurb += message => this.OnShowBlurb?.Invoke(message);
             policyViewModel.PropertyChanged += (s, e) => {
                 if (menuState == "ConfigureAutomaticUpgrades" && !_suppressPolicyVmReRender) {
                     Dispatcher.Invoke(UpdateState);
@@ -834,6 +840,11 @@ namespace ZitiDesktopEdge {
                 this.OnShowBlurb?.Invoke("Select a Pcap Interface");
                 return;
             }
+            string proxyInputError = proxyViewModel.InputError;
+            if (proxyInputError != null) {
+                this.OnShowBlurb?.Invoke(proxyInputError);
+                return;
+            }
 
             Properties.Settings.Default.Save();
 
@@ -853,6 +864,9 @@ namespace ZitiDesktopEdge {
                 string pcapInterface = (L2Enabled && UsePcap) ? SelectedPcapInterface ?? "" : "";
                 ConfigPcapInterface.Value = pcapInterface;
 
+                if (!await proxyViewModel.SaveIfChangedAsync()) {
+                    return;
+                }
                 SvcResponse response = await client.UpdateInterfaceConfigAsync(ConfigIpNew.Text, prefixLength, addDns, pageSize, L2Enabled, pcapInterface);
                 if (response.Code != 0) {
                     this.OnShowBlurb?.Invoke("Error: " + response.Error);
@@ -945,6 +959,8 @@ namespace ZitiDesktopEdge {
             } else {
                 UsePcap = false;
             }
+
+            proxyViewModel.ResetFields();
 
             EditArea.Opacity = 0;
             EditArea.Visibility = Visibility.Visible;
@@ -1048,6 +1064,27 @@ namespace ZitiDesktopEdge {
 
         private void SaveConfig_Click(object sender, MouseButtonEventArgs e) {
             this.UpdateConfig();
+        }
+
+        private void TestProxy_Click(object sender, MouseButtonEventArgs e) {
+            proxyViewModel.TestCommand.Execute(null);
+        }
+
+        private void ProxyPassword_Changed(object sender, RoutedEventArgs e) {
+            proxyViewModel.ProxyPassword = ProxyPasswordNew.Password;
+        }
+
+        /// <summary>
+        /// PasswordBox.Password is not a dependency property, so it cannot bind to the view model.
+        /// The compare ends the loop with ProxyPassword_Changed.
+        /// </summary>
+        private void CopyProxyPasswordToBox(object viewModel, PropertyChangedEventArgs args) {
+            if (args.PropertyName != nameof(ProxySettingsViewModel.ProxyPassword)) {
+                return;
+            }
+            if (ProxyPasswordNew.Password != proxyViewModel.ProxyPassword) {
+                ProxyPasswordNew.Password = proxyViewModel.ProxyPassword;
+            }
         }
 
         private void SaveFrequencyButton_OnClick(object sender, MouseButtonEventArgs e) {

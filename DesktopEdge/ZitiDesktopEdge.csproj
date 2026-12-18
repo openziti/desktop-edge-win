@@ -148,6 +148,10 @@
     <Compile Include="Utils\HttpsUrl.cs" />
     <Compile Include="Utils\ManagedSettingsReader.cs" />
     <Compile Include="ViewModels\ManagedSettingsViewModel.cs" />
+    <Compile Include="ViewModels\ProxySettingsViewModel.cs" />
+    <Compile Include="ViewModels\ProxyLoginViewModel.cs" />
+    <Compile Include="Utils\SavedProxyLogins.cs" />
+    <Compile Include="Utils\SystemProxy.cs" />
     <Compile Include="ViewModels\AddIdentityViewModel.cs" />
     <Compile Include="ViewModels\MainViewModel.cs" />
     <Compile Include="ViewModels\IdentityDetailsViewModel.cs" />
