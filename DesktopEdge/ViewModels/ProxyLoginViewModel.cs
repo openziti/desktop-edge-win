@@ -30,8 +30,7 @@ using ZitiDesktopEdge.Utility;
 
 namespace ZitiDesktopEdge.ViewModels {
     /// <summary>
-    /// Sends ziti-edge-tunnel the signed-in user's proxy and saved login when it reports WaitingForSystemProxy or
-    /// ProxyAuthRequired, and shows the proxy login screen after a 407 until the proxy accepts a login.
+    /// ziti-edge-tunnel keeps a proxy login only in memory, so this sends the user's saved login each time it asks for one.
     /// </summary>
     public sealed class ProxyLoginViewModel : INotifyPropertyChanged {
         public const string AuthenticationRequiredText = "Proxy requires authentication.";
@@ -48,8 +47,6 @@ namespace ZitiDesktopEdge.ViewModels {
 
         private readonly ProxySettingsViewModel _proxySettings;
 
-        private bool _waitingForSystemProxy;
-
         private bool _proxyAuthRequired;
 
         // ziti-edge-tunnel follows login_rejected with proxy_auth_required, and resending the same login would loop
@@ -63,39 +60,30 @@ namespace ZitiDesktopEdge.ViewModels {
 
         public ProxyLoginViewModel(ProxySettingsViewModel proxySettings) {
             _proxySettings = proxySettings;
-            _proxySettings.ActiveProxyChanged += async () => await SendNewSavedLoginAsync();
-            _proxySettings.UserLoginReplaced += async () => await SendNewSavedLoginAsync();
+            _proxySettings.UserProxySent += () => _loginRejected = false;
             SaveCommand = new ActionCommand(async () => await SendLoginFromScreenAsync());
             SystemEvents.SessionSwitch += OnSessionSwitch;
         }
 
-        // ziti-edge-tunnel refuses SetUserProxy while no session is at the console, so resend once this one returns.
-        // A session reaching the console raises ConsoleConnect, then SessionUnlock, even when it was not locked.
+        // ziti-edge-tunnel refuses a SetProxy login from a session no user is connected to, so a login it asked for
+        // meanwhile is sent on return. A session reaching the console or reconnecting over RDP raises SessionUnlock, even
+        // when it was not locked.
         private void OnSessionSwitch(object sender, SessionSwitchEventArgs e) {
             if (e.Reason != SessionSwitchReason.SessionUnlock) {
                 return;
             }
-            Application.Current.Dispatcher.BeginInvoke(new Action(SendSavedLoginIfProxyWaits));
+            Application.Current.Dispatcher.BeginInvoke(new Action(SendSavedLoginAtConsole));
         }
 
-        private async void SendSavedLoginIfProxyWaits() {
-            if (!WaitsForProxy || _loginRejected) {
+        private async void SendSavedLoginAtConsole() {
+            if (!_proxyAuthRequired || _loginRejected) {
                 return;
             }
-            Logger.Info("the user's session is at the console again and ziti-edge-tunnel waits for their proxy");
+            Logger.Info("the user's session is at the console again, sending ziti-edge-tunnel their proxy login");
             await SendSavedLoginAsync();
         }
 
-        private async Task SendNewSavedLoginAsync() {
-            _loginRejected = false;
-            if (WaitsForProxy) {
-                await SendSavedLoginAsync();
-            }
-        }
-
         public ICommand SaveCommand { get; }
-
-        private bool WaitsForProxy => _waitingForSystemProxy || _proxyAuthRequired;
 
         private string _username = "";
         public string Username {
@@ -151,15 +139,7 @@ namespace ZitiDesktopEdge.ViewModels {
         }
 
         public async Task ApplyProxyEventAsync(ProxyEvent proxyEvent) {
-            if (proxyEvent.Action == "waiting_for_system_proxy") {
-                _waitingForSystemProxy = true;
-                _proxyAuthRequired = false;
-                _loginRejected = false;
-                Logger.Info("ziti-edge-tunnel waits for the user's system proxy");
-                await SendSavedLoginAsync();
-            } else if (proxyEvent.Action == "proxy_auth_required") {
-                // also when it already waited: the proxy answered 407 to the last SetUserProxy
-                _waitingForSystemProxy = false;
+            if (proxyEvent.Action == "proxy_auth_required") {
                 _proxyAuthRequired = true;
                 if (!_loginRejected) {
                     Logger.Info("ziti-edge-tunnel requires the user's proxy login");
@@ -167,7 +147,6 @@ namespace ZitiDesktopEdge.ViewModels {
                 }
             } else if (proxyEvent.Action == "connected") {
                 Logger.Info("ziti-edge-tunnel connected through the proxy");
-                _waitingForSystemProxy = false;
                 _proxyAuthRequired = false;
                 _loginRejected = false;
                 if (_sentFromLoginScreen) {
@@ -195,7 +174,6 @@ namespace ZitiDesktopEdge.ViewModels {
 
         // ApplyProxyStatusAsync ignores a status equal to these flags, and a restarted ziti-edge-tunnel reports its proxy state only in status
         public void ForgetTunnelerProxyState() {
-            _waitingForSystemProxy = false;
             _proxyAuthRequired = false;
             _loginRejected = false;
             _sentFromLoginScreen = false;
@@ -203,23 +181,23 @@ namespace ZitiDesktopEdge.ViewModels {
         }
 
         public async Task ApplyProxyStatusAsync(ProxyInfo proxy) {
-            bool waitingForSystemProxy = proxy != null && proxy.WaitingForSystemProxy;
+            string proxyInUseUrl = null;
+            if (proxy != null) {
+                proxyInUseUrl = proxy.Url;
+            }
+            _proxySettings.ApplyProxyInUse(proxyInUseUrl);
             bool proxyAuthRequired = proxy != null && proxy.ProxyAuthRequired;
             bool loginRejected = proxy != null && proxy.ProxyLoginRejected;
-            if (waitingForSystemProxy == _waitingForSystemProxy && proxyAuthRequired == _proxyAuthRequired && loginRejected == _loginRejected) {
+            if (proxyAuthRequired == _proxyAuthRequired && loginRejected == _loginRejected) {
                 return;
             }
-            _waitingForSystemProxy = waitingForSystemProxy;
             _proxyAuthRequired = proxyAuthRequired;
             _loginRejected = loginRejected;
-            if (!waitingForSystemProxy && !proxyAuthRequired) {
+            if (!proxyAuthRequired) {
                 // a login typed on the screen keeps it up until the proxy answers
                 if (!_sentFromLoginScreen) {
                     HideLoginScreen();
                 }
-            } else if (waitingForSystemProxy) {
-                Logger.Info("ziti-edge-tunnel waits for the user's system proxy");
-                await SendSavedLoginAsync();
             } else if (loginRejected) {
                 ShowLoginRejected();
             } else {
@@ -241,32 +219,21 @@ namespace ZitiDesktopEdge.ViewModels {
         }
 
         private async Task SendSavedLoginAsync() {
-            // ziti-edge-tunnel waits for the user only with a Manual or System proxy, so None means no monitor status yet
-            if (_proxySettings.ActiveProxyMode == ProxyMode.None) {
+            DnsEndPoint proxy = _proxySettings.ProxyInUse;
+            if (proxy == null) {
+                Logger.Warn("ziti-edge-tunnel requires a proxy login but reports no proxy in use");
                 return;
             }
-            ProxyLookup userProxy = LookUpUserProxy();
-            if (userProxy.ErrorText != null) {
-                OnError?.Invoke(userProxy.ErrorText);
-                return;
-            }
-            if (userProxy.Proxy == null) {
-                Logger.Info("the user has no proxy, connecting them directly");
-                _sentFromLoginScreen = false;
-                await SendAsync(null, null);
-                return;
-            }
-            string proxyUrl = ProxyEndpoint.FormatUrl(userProxy.Proxy.Host, userProxy.Proxy.Port);
+            string proxyUrl = ProxyEndpoint.FormatUrl(proxy.Host, proxy.Port);
             NetworkCredential login;
             try {
-                login = SavedProxyLogins.ReadLogin(userProxy.Proxy.Host, userProxy.Proxy.Port);
+                login = SavedProxyLogins.ReadLogin(proxy.Host, proxy.Port);
             } catch (Win32Exception ex) {
                 Logger.Error(ex, "could not read the saved proxy login");
                 OnError?.Invoke("Error: " + ex.Message);
                 return;
             }
-            // waiting for the system proxy, it is sent with no login, and a 407 to it then asks the user
-            if (login == null && _proxyAuthRequired) {
+            if (login == null) {
                 Logger.Info("no saved login for proxy {proxyUrl}, asking the user", proxyUrl);
                 ShowsLoginRejected = false;
                 ShowsLoginScreen = true;
@@ -282,50 +249,27 @@ namespace ZitiDesktopEdge.ViewModels {
                 OnError?.Invoke("Enter a proxy username.");
                 return;
             }
-            ProxyLookup userProxy = LookUpUserProxy();
-            if (userProxy.ErrorText != null) {
-                OnError?.Invoke(userProxy.ErrorText);
-                return;
-            }
-            if (userProxy.Proxy == null) {
-                Logger.Warn("the user has no proxy to send the login for");
+            DnsEndPoint proxy = _proxySettings.ProxyInUse;
+            if (proxy == null) {
+                Logger.Warn("ziti-edge-tunnel reports no proxy in use to send the login for");
                 return;
             }
             _sentFromLoginScreen = true;
-            await SendAsync(ProxyEndpoint.FormatUrl(userProxy.Proxy.Host, userProxy.Proxy.Port), new NetworkCredential(Username, Password));
-        }
-
-        private ProxyLookup LookUpUserProxy() {
-            if (_proxySettings.ActiveProxyMode == ProxyMode.System) {
-                return SystemProxy.LookUpCurrentUserStaticProxy();
-            }
-            return new ProxyLookup(_proxySettings.ActiveManualProxy, null);
+            await SendAsync(ProxyEndpoint.FormatUrl(proxy.Host, proxy.Port), new NetworkCredential(Username, Password));
         }
 
         private async Task SendAsync(string proxyUrl, NetworkCredential login) {
-            SetUserProxyPayload userProxy = new SetUserProxyPayload { Url = proxyUrl, Username = null, Password = null };
-            if (login != null) {
-                userProxy.Username = login.UserName;
-                if (login.Password.Length > 0) {
-                    userProxy.Password = login.Password;
-                }
-            }
+            SetProxyPayload userProxy = ProxySettingsViewModel.BuildSetProxyPayload(proxyUrl, login);
             // the proxy event can arrive before the reply
             _sentProxyUrl = proxyUrl;
             _sentLogin = login;
-            DataClient client = (DataClient)Application.Current.Properties["ServiceClient"];
-            try {
-                await client.SetUserProxyAsync(userProxy);
-                Logger.Info("sent ziti-edge-tunnel the user's proxy {proxyUrl}, username {proxyUsername}", proxyUrl, userProxy.Username);
-            } catch (ServiceException ex) {
-                Logger.Error(ex, "SetUserProxy for {proxyUrl} failed: {error}", proxyUrl, ex.AdditionalInfo);
+            string sendError = await ProxySettingsViewModel.SendProxyAsync(userProxy);
+            if (sendError != null) {
                 _sentFromLoginScreen = false;
-                OnError?.Invoke("Error: " + ex.AdditionalInfo);
-            } catch (Exception ex) when (ex is IOException || ex is TimeoutException) {
-                Logger.Error(ex, "could not send SetUserProxy for {proxyUrl}", proxyUrl);
-                _sentFromLoginScreen = false;
-                OnError?.Invoke("Error: " + ex.Message);
+                OnError?.Invoke(sendError);
+                return;
             }
+            Logger.Info("sent ziti-edge-tunnel the user's proxy {proxyUrl}, username {proxyUsername}", proxyUrl, userProxy.Username);
         }
 
         private void OnPropertyChanged(string propertyName) {

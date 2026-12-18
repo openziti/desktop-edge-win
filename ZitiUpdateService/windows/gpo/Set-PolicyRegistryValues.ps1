@@ -15,10 +15,9 @@
     Parameter ranges match NetFoundry.ZitiMonitorService.admx so values written by
     this script are also writable from the Group Policy editor.
 
-    NOTE: Setting ANY of the update values causes the Ziti Desktop Edge UI to display a
+    NOTE: Setting ANY of these values causes the Ziti Desktop Edge UI to display a
     "Managed by your organization" banner on the Automatic Upgrades screen and locks
-    all controls so end users cannot change update settings at runtime. The Proxy
-    values lock only the proxy mode, host and port on Tunnel Config.
+    all controls so end users cannot change update settings at runtime.
 
 .PARAMETER AutomaticUpdatesDisabled
     Overrides settings.json: AutomaticUpdatesDisabled (default: false)
@@ -94,17 +93,6 @@
     Combine with -MaintenanceWindowDayOfWeek to express the full slot (e.g. 3 + 2 = "Third Tuesday").
     "Last" handles 4-vs-5-weekday months correctly; "Fourth" does NOT (a third of months have a 5th).
 
-.PARAMETER ProxyMode
-    Overrides ziti-edge-tunnel's saved proxy: Proxy mode
-    0=None, 1=Manual (needs -ProxyHost and -ProxyPort), 2=System (each user's Windows proxy).
-    Locks the proxy mode, host and port in the UI. The proxy login stays with the user.
-
-.PARAMETER ProxyHost
-    Overrides ziti-edge-tunnel's saved proxy: Proxy host. Honored only with -ProxyMode 1.
-
-.PARAMETER ProxyPort
-    Overrides ziti-edge-tunnel's saved proxy: Proxy port. Honored only with -ProxyMode 1.
-
 .EXAMPLE
     # Disable automatic updates and check every 30 minutes
     .\Set-PolicyRegistryValues.ps1 -AutomaticUpdatesDisabled 1 -UpdateTimer 1800
@@ -165,15 +153,6 @@ param(
     [ValidateRange(1, 5)]
     [Nullable[int]] $MaintenanceWindowMonthlyOrdinal = $null,
 
-    # 0=None, 1=Manual, 2=System
-    [ValidateSet(0, 1, 2)]
-    [Nullable[int]] $ProxyMode = $null,
-
-    [string] $ProxyHost = $null,
-
-    [ValidateRange(1, 65535)]
-    [Nullable[int]] $ProxyPort = $null,
-
     [switch] $WhatIf
 )
 
@@ -218,9 +197,6 @@ Add-DwordValue  'MaintenanceWindowDayOfWeek'   $MaintenanceWindowDayOfWeek   'se
 Add-DwordValue  'MaintenanceWindowDayOfMonth'  $MaintenanceWindowDayOfMonth  'settings.json'                  'MaintenanceWindowDayOfMonth'  $true
 Add-DwordValue  'MaintenanceWindowMonthlyMode' $MaintenanceWindowMonthlyMode 'settings.json'                  'MaintenanceWindowMonthlyMode' $true
 Add-DwordValue  'MaintenanceWindowMonthlyOrdinal' $MaintenanceWindowMonthlyOrdinal 'settings.json'             'MaintenanceWindowMonthlyOrdinal' $true
-Add-DwordValue  'ProxyMode'                    $ProxyMode                    'ziti-edge-tunnel'               'Proxy'                        $true
-Add-StringValue 'ProxyHost'                    $ProxyHost                    'ziti-edge-tunnel'               'Proxy'                        $true
-Add-DwordValue  'ProxyPort'                    $ProxyPort                    'ziti-edge-tunnel'               'Proxy'                        $true
 Add-DwordValue  'UpdateTimer'                  $UpdateTimer                  'ZitiUpdateService.exe.config'   'UpdateTimer'                  $false
 Add-DwordValue  'InstallationReminder'         $InstallationReminder         'ZitiUpdateService.exe.config'   'InstallationReminder'         $false
 Add-DwordValue  'InstallationCritical'         $InstallationCritical         'ZitiUpdateService.exe.config'   'InstallationCritical'         $false
@@ -235,7 +211,7 @@ Write-Host ''
 
 if (-not $WhatIf -and -not (Test-Path $KeyPath)) { New-Item -Path $KeyPath -Force | Out-Null }
 
-foreach ($source in @('settings.json', 'ziti-edge-tunnel', 'ZitiUpdateService.exe.config')) {
+foreach ($source in @('settings.json', 'ZitiUpdateService.exe.config')) {
     $group = $entries | Where-Object { $_.Source -eq $source }
     if (-not $group) { continue }
 

@@ -74,7 +74,6 @@ namespace ZitiUpdateService {
         private string zetSemaphoreName = "";
         private System.Timers.Timer zetHealthcheck = new System.Timers.Timer();
         private int zetFailedCheckCounter = 0;
-        private volatile TunnelStatus zetStatus;
 
         private UpdateCheck lastUpdateCheck;
         private InstallationNotificationEvent lastInstallationNotification;
@@ -122,7 +121,6 @@ namespace ZitiUpdateService {
             svr.SetAutomaticUpdateDisabled = SetAutomaticUpdateDisabled;
             svr.SetAutomaticUpdateURL = SetAutomaticUpdateURL;
             svr.SetMaintenanceWindow = SetMaintenanceWindow;
-            svr.SetProxy = SetProxy;
 
             string assemblyVersionStr = Assembly.GetExecutingAssembly().GetName().Version.ToString(); //fetch from ziti?
             assemblyVersion = new Version(assemblyVersionStr);
@@ -244,7 +242,6 @@ namespace ZitiUpdateService {
             }
 
             CurrentSettings_OnConfigurationChange(sender, e);
-            Task.Run(() => ApplyProxyPolicy());
 
             if (pollTimer != null) {
                 checkUpdateImmediately();
@@ -282,12 +279,6 @@ namespace ZitiUpdateService {
             evt.DeferredInstallPending            = _deferredInstallPending;
             evt.DeferToRestartPending             = _deferToRestartPending;
             evt.StagingDownloadPending            = _stagingDownloadPending;
-            evt.ProxyLocked                       = PolicySettings.IsLocked("ProxyMode");
-            TunnelStatus status = zetStatus;
-            if (status != null && status.Proxy != null) {
-                evt.ProxyMode                     = ParseProxyMode(status.Proxy);
-                evt.ProxyUrl                      = ExtractManualProxyUrl(status.Proxy);
-            }
         }
 
         private void LogStatusEvent(string context, MonitorServiceStatusEvent evt) {
@@ -396,165 +387,6 @@ namespace ZitiUpdateService {
                 : InstallDateFromPublishDate(info.PublishTime);
             Logger.Info("Maintenance window changed; recomputed install time for {0} to {1} (local)", info.ZDEVersion, info.InstallTime);
             NotifyInstallationUpdates(info, true);
-        }
-
-        private SvcResponse SetProxy(ProxyConfigRequest req) {
-            if (req == null) {
-                return new SvcResponse { Code = (int)ErrorCodes.INVALID_VALUE, Error = "SetProxy request payload was null", Message = "Failure" };
-            }
-            if (req.Mode != ProxyMode.Manual && req.Host != null) {
-                return new SvcResponse { Code = (int)ErrorCodes.INVALID_VALUE, Error = $"proxy mode {req.Mode} cannot carry a host, got '{req.Host}'", Message = "Failure" };
-            }
-            if (req.Mode == ProxyMode.Manual && req.Host == null) {
-                return new SvcResponse { Code = (int)ErrorCodes.INVALID_VALUE, Error = "proxy mode Manual needs a host", Message = "Failure" };
-            }
-            if (req.Mode != ProxyMode.Manual && req.Username != null) {
-                return new SvcResponse { Code = (int)ErrorCodes.INVALID_VALUE, Error = $"proxy mode {req.Mode} cannot carry a login", Message = "Failure" };
-            }
-            if ((req.Username == null) != (req.Password == null)) {
-                return new SvcResponse { Code = (int)ErrorCodes.INVALID_VALUE, Error = "a proxy login needs both Username and Password", Message = "Failure" };
-            }
-            ProxyMode? policyMode = PolicySettings.PolicyProxyMode;
-            if (policyMode.HasValue) {
-                if (req.Mode != policyMode.Value) {
-                    Logger.Warn("proxy mode is managed by Group Policy, change to {proxyMode} rejected", req.Mode);
-                    return new SvcResponse { Code = (int)ErrorCodes.MANAGED_BY_POLICY, Error = $"the proxy mode is managed by Group Policy as {policyMode.Value}, got {req.Mode}", Message = "Failure" };
-                }
-                bool matchesPolicyHost = string.Equals(req.Host?.Trim(), PolicySettings.PolicyProxyHost, StringComparison.OrdinalIgnoreCase);
-                if (policyMode.Value == ProxyMode.Manual && (!matchesPolicyHost || req.Port != PolicySettings.PolicyProxyPort)) {
-                    Logger.Warn("proxy is managed by Group Policy, change to {proxyHost}:{proxyPort} rejected", req.Host, req.Port);
-                    return new SvcResponse { Code = (int)ErrorCodes.MANAGED_BY_POLICY, Error = $"the proxy is managed by Group Policy as {PolicySettings.PolicyProxyHost}:{PolicySettings.PolicyProxyPort}, got {req.Host}:{req.Port}", Message = "Failure" };
-                }
-            }
-            SetProxyPayload proxy;
-            if (req.Mode == ProxyMode.None) {
-                proxy = new SetProxyPayload { Mode = ProxyInfo.NoneMode, Url = null };
-            } else if (req.Mode == ProxyMode.System) {
-                proxy = new SetProxyPayload { Mode = ProxyInfo.SystemMode, Url = null };
-            } else {
-                string host = req.Host.Trim();
-                if (Uri.CheckHostName(host) == UriHostNameType.Unknown) {
-                    return new SvcResponse { Code = (int)ErrorCodes.INVALID_VALUE, Error = $"proxy host '{req.Host}' is not a valid host name or IP address", Message = "Failure" };
-                }
-                if (req.Port < 1 || req.Port > 65535) {
-                    return new SvcResponse { Code = (int)ErrorCodes.INVALID_VALUE, Error = $"proxy port must be 1-65535, got {req.Port}", Message = "Failure" };
-                }
-                if (req.Username == null) {
-                    proxy = new SetProxyPayload { Mode = ProxyInfo.ManualMode, Url = ProxyEndpoint.FormatUrl(host, req.Port) };
-                } else {
-                    proxy = new SetProxyPayload { Mode = ProxyInfo.ManualMode, Url = ProxyEndpoint.FormatUrlWithLogin(host, req.Port, req.Username, req.Password) };
-                }
-            }
-            return SendProxyToZiti(req.Mode, proxy);
-        }
-
-        /// <summary>
-        /// Status shows the user's proxy in Url once they sent it, so only a manual proxy's Url is the saved one.
-        /// </summary>
-        private static string ExtractManualProxyUrl(ProxyInfo proxy) {
-            if (proxy == null || proxy.Mode != ProxyInfo.ManualMode) {
-                return null;
-            }
-            return proxy.Url;
-        }
-
-        private static ProxyMode ParseProxyMode(ProxyInfo proxy) {
-            if (proxy.Mode == ProxyInfo.NoneMode) {
-                return ProxyMode.None;
-            }
-            if (proxy.Mode == ProxyInfo.ManualMode) {
-                return ProxyMode.Manual;
-            }
-            if (proxy.Mode == ProxyInfo.SystemMode) {
-                return ProxyMode.System;
-            }
-            throw new InvalidDataException($"ziti-edge-tunnel's status has unknown proxy mode '{proxy.Mode}'");
-        }
-
-        private SvcResponse SendProxyToZiti(ProxyMode mode, SetProxyPayload proxy) {
-            // the health check shares the data pipe, and a reply read by the wrong caller desyncs both
-            if (!zetSemaphore.Wait(TimeSpan.FromSeconds(zetHealthcheckInterval))) {
-                Logger.Error("ziti-edge-tunnel stayed busy for {seconds}s, the proxy was not sent", zetHealthcheckInterval);
-                return new SvcResponse { Code = (int)ErrorCodes.COULD_NOT_SET_PROXY, Error = "ziti-edge-tunnel is busy, the proxy was not sent", Message = "Failure" };
-            }
-            try {
-                dataClient.SetProxyAsync(proxy).GetAwaiter().GetResult();
-            } catch (ServiceException ex) {
-                Logger.Error(ex, "ziti-edge-tunnel did not set the proxy");
-                string refusal = ex.AdditionalInfo;
-                if (string.IsNullOrEmpty(refusal)) {
-                    refusal = ex.Message;
-                }
-                return new SvcResponse { Code = (int)ErrorCodes.COULD_NOT_SET_PROXY, Error = refusal, Message = "Failure" };
-            } catch (IOException ex) {
-                Logger.Error(ex, "could not send the proxy to ziti-edge-tunnel");
-                return new SvcResponse { Code = (int)ErrorCodes.COULD_NOT_SET_PROXY, Error = "could not send the proxy to ziti-edge-tunnel, is it running?", Message = "Failure" };
-            } catch (System.TimeoutException ex) {
-                Logger.Error(ex, "ziti-edge-tunnel did not answer the proxy change");
-                return new SvcResponse { Code = (int)ErrorCodes.COULD_NOT_SET_PROXY, Error = "ziti-edge-tunnel did not answer the proxy change", Message = "Failure" };
-            } finally {
-                zetSemaphore.Release();
-            }
-            if (proxy.Url == null) {
-                Logger.Info("ziti-edge-tunnel proxy set to mode {proxyMode}", mode);
-            } else {
-                Logger.Info("ziti-edge-tunnel proxy set to {proxyUrl}, mode {proxyMode}", ProxyEndpoint.StripPassword(proxy.Url), mode);
-            }
-            return new SvcResponse { Message = "Success" };
-        }
-
-        /// <summary>
-        /// Moves ziti-edge-tunnel to the Group Policy proxy when it differs.
-        /// </summary>
-        private void ApplyProxyPolicy() {
-            // this runs in Task.Run with nobody awaiting it, so an exception left here is never logged
-            try {
-                ProxyMode? policyMode = PolicySettings.PolicyProxyMode;
-                if (!policyMode.HasValue) {
-                    return;
-                }
-                TunnelStatus status = zetStatus;
-                if (status == null) {
-                    Logger.Info("the Group Policy proxy waits for the first ziti-edge-tunnel status event");
-                    return;
-                }
-                bool savedProxyMatches;
-                SetProxyPayload proxy;
-                if (policyMode.Value == ProxyMode.Manual) {
-                    string policyProxyUrl = ProxyEndpoint.FormatUrl(PolicySettings.PolicyProxyHost, PolicySettings.PolicyProxyPort.Value);
-                    proxy = new SetProxyPayload { Mode = ProxyInfo.ManualMode, Url = policyProxyUrl };
-                    string savedProxyUrl = ExtractManualProxyUrl(status.Proxy);
-                    if (savedProxyUrl == null) {
-                        savedProxyMatches = false;
-                    } else {
-                        Uri savedUri;
-                        try {
-                            savedUri = new Uri(savedProxyUrl);
-                        } catch (UriFormatException ex) {
-                            Logger.Error(ex, "Group Policy proxy not applied: ziti-edge-tunnel's saved proxy {proxyUrl} is not a URL", savedProxyUrl);
-                            return;
-                        }
-                        Uri policyUri = new Uri(policyProxyUrl);
-                        savedProxyMatches = string.Equals(savedUri.Host, policyUri.Host, StringComparison.OrdinalIgnoreCase) && savedUri.Port == policyUri.Port;
-                    }
-                } else if (policyMode.Value == ProxyMode.System) {
-                    proxy = new SetProxyPayload { Mode = ProxyInfo.SystemMode, Url = null };
-                    savedProxyMatches = status.Proxy != null && status.Proxy.Mode == ProxyInfo.SystemMode;
-                } else {
-                    proxy = new SetProxyPayload { Mode = ProxyInfo.NoneMode, Url = null };
-                    savedProxyMatches = status.Proxy == null;
-                }
-                if (savedProxyMatches) {
-                    return;
-                }
-                Logger.Info("applying the Group Policy proxy, mode {proxyMode}", policyMode.Value);
-                SvcResponse resp = SendProxyToZiti(policyMode.Value, proxy);
-                if (resp.Code != 0) {
-                    Logger.Error("could not apply the Group Policy proxy: {error}", resp.Error);
-                }
-            } catch (Exception ex) {
-                Logger.Error(ex, "could not apply the Group Policy proxy");
-            }
         }
 
         private SvcResponse SetAutomaticUpdateDisabled(bool disabled) {
@@ -1652,7 +1484,7 @@ namespace ZitiUpdateService {
             stopProcessForcefully("ZitiDesktopEdge", "UI", "did-not-exit");
         }
 
-        private void Svc_OnShutdownEvent(object sender, StatusEvent e) {
+        private static void Svc_OnShutdownEvent(object sender, StatusEvent e) {
             Logger.Info("the service is shutting down normally...");
 
             MonitorServiceStatusEvent status = new MonitorServiceStatusEvent() {
@@ -1661,7 +1493,6 @@ namespace ZitiUpdateService {
                 Message = "SERVICE DOWN",
                 Status = ServiceActions.ServiceStatus()
             };
-            ApplyEffectiveSettings(status);
             EventRegistry.SendEventToConsumers(status);
         }
 
@@ -1680,20 +1511,6 @@ namespace ZitiUpdateService {
             Logger.Info($"Operation {op}. running dns: {dns} at version {version}");
 
             SetLogLevel(e.Status.LogLevel);
-
-            TunnelStatus previous = zetStatus;
-            zetStatus = e.Status;
-            ProxyInfo previousProxy = previous?.Proxy;
-            ProxyInfo currentProxy = e.Status.Proxy;
-            bool savedProxyChanged = previous == null
-                || previousProxy?.Mode != currentProxy?.Mode
-                || ExtractManualProxyUrl(previousProxy) != ExtractManualProxyUrl(currentProxy);
-            if (savedProxyChanged) {
-                Logger.Info("ziti-edge-tunnel's saved proxy is mode {proxyMode}, {proxyUrl}",
-                    e.Status.Proxy?.Mode, ExtractManualProxyUrl(e.Status.Proxy));
-                CurrentSettings_OnConfigurationChange(sender, null);
-                Task.Run(() => ApplyProxyPolicy());
-            }
         }
 
         private void disableHealthCheck() {
@@ -1735,7 +1552,6 @@ namespace ZitiUpdateService {
 
         private void Svc_OnClientDisconnected(object sender, object e) {
             disableHealthCheck(); //no need to healthcheck when we know it's disconnected
-            zetStatus = null;
             DataClient svc = (DataClient)sender;
             if (svc.ExpectedShutdown) {
                 //then this is fine and expected - the service is shutting down

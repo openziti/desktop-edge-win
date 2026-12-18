@@ -65,9 +65,6 @@ namespace ZitiDesktopEdge.Server {
         public delegate SvcResponse SetMaintenanceWindowDelegate(MaintenanceWindowConfigRequest req);
         public SetMaintenanceWindowDelegate SetMaintenanceWindow { get; set; }
 
-        public delegate SvcResponse SetProxyDelegate(ProxyConfigRequest req);
-        public SetProxyDelegate SetProxy { get; set; }
-
         public IPCServer() {
             ipcPipeName = PipeName;
             eventPipeName = EventPipeName;
@@ -206,13 +203,11 @@ namespace ZitiDesktopEdge.Server {
         }
 
         async public Task processMessageAsync(string json, StreamWriter writer) {
+            Logger.Debug("message received: {0}", json);
             var r = new SvcResponse();
             var rr = new MonitorServiceStatusEvent();
             try {
                 ActionEvent ae = serializer.Deserialize<ActionEvent>(new JsonTextReader(new StringReader(json)));
-                if (!string.Equals(ae.Op, "SetProxy", StringComparison.OrdinalIgnoreCase)) {
-                    Logger.Debug("message received: {0}", json);
-                }
                 Logger.Debug("Op: {0}", ae.Op);
                 switch (ae.Op.ToLower()) {
                     case "stop":
@@ -285,9 +280,6 @@ namespace ZitiDesktopEdge.Server {
                         r = SetMaintenanceWindow(req);
                         break;
                     }
-                    case "setproxy":
-                        r = SetProxy(serializer.Deserialize<ProxyConfigRequest>(new JsonTextReader(new StringReader(json))));
-                        break;
                     default:
                         r.Message = "FAILURE";
                         r.Code = -3;
@@ -313,6 +305,5 @@ namespace ZitiDesktopEdge.Server {
         URL_INVALID,
         MANAGED_BY_POLICY,
         INVALID_VALUE,
-        COULD_NOT_SET_PROXY,
     }
 }

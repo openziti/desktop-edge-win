@@ -1254,13 +1254,6 @@ namespace ZitiDesktopEdge {
                         logger.Warn("MonitorClient_OnServiceStatusEvent: ManagedSettingsViewModel not found in Application.Current.Properties");
                     }
 
-                    ZitiDesktopEdge.ViewModels.ProxySettingsViewModel proxyViewModel = Application.Current.Properties["ProxySettingsViewModel"] as ZitiDesktopEdge.ViewModels.ProxySettingsViewModel;
-                    if (proxyViewModel != null) {
-                        proxyViewModel.ApplyFromEvent(evt);
-                    } else {
-                        logger.Warn("MonitorClient_OnServiceStatusEvent: ProxySettingsViewModel not found in Application.Current.Properties");
-                    }
-
                     if (evt.Code != 0) {
                         logger.Error("CODE: " + evt.Code);
                         if (MainMenu.ShowUnexpectedFailure) {

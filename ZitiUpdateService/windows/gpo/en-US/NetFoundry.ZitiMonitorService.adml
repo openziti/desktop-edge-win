@@ -340,33 +340,6 @@ Registry value: HKLM\SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for Windows\
       <string id="ZMS_MaintenanceWindowMonthlyOrdinal_Fourth">Fourth</string>
       <string id="ZMS_MaintenanceWindowMonthlyOrdinal_Last">Last</string>
 
-      <!-- ZMS_Proxy -->
-      <string id="ZMS_Proxy">Configure HTTP Proxy</string>
-      <string id="ZMS_Proxy_Help">
-Sets the HTTP proxy that ziti-edge-tunnel uses to reach the controller and routers.
-
-  None:   no proxy.
-  Manual: the proxy at Proxy host and Proxy port. Both are required.
-  System: the proxy set in each user's Windows proxy settings (static proxy only, no PAC script).
-          It is applied when Ziti Desktop Edge starts in the user's session.
-
-When this policy is Enabled, users cannot change the proxy mode, host or port in Ziti Desktop Edge.
-A proxy login cannot be set by policy: users enter the proxy username and password in Ziti Desktop Edge,
-which keeps them in Windows Credential Manager. When a Manual policy changes the proxy, the proxy is
-used without a login until the user saves one.
-
-When this policy is Disabled or Not Configured, users choose the proxy in Ziti Desktop Edge, and the
-proxy last set stays in effect.
-
-Registry values: HKLM\SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for Windows\ziti-monitor-service\
-  ProxyMode (REG_DWORD, 0=None, 1=Manual, 2=System)
-  ProxyHost (REG_SZ, host name or IP address, Manual only)
-  ProxyPort (REG_DWORD, 1-65535, Manual only)
-      </string>
-      <string id="ZMS_ProxyMode_None">None</string>
-      <string id="ZMS_ProxyMode_Manual">Manual</string>
-      <string id="ZMS_ProxyMode_System">System</string>
-
     </stringTable>
 
     <presentationTable>
@@ -449,18 +422,6 @@ Registry values: HKLM\SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for Windows
         <dropdownList refId="MaintenanceWindowMonthlyOrdinal_Enum" defaultItem="2">
           Ordinal (Monthly + ByWeekday only; defaults to Third for Patch Tuesday):
         </dropdownList>
-      </presentation>
-
-      <presentation id="ZMS_Proxy">
-        <dropdownList refId="ProxyMode_Enum" defaultItem="1">
-          Proxy mode:
-        </dropdownList>
-        <textBox refId="ProxyHost_Text">
-          <label>Proxy host (Manual only):</label>
-        </textBox>
-        <decimalTextBox refId="ProxyPort_Decimal" defaultValue="8080" spinStep="1">
-          Proxy port (Manual only):
-        </decimalTextBox>
       </presentation>
 
     </presentationTable>

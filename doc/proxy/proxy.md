@@ -15,35 +15,31 @@ To set the proxy:
 4. Click **Test Proxy** to check that the proxy reaches your controller.
 5. Click **Save**.
 
-The new proxy applies at once. You don't need to restart anything.
+The new proxy applies to the next connection. You don't need to restart anything. The tunnel service saves the
+proxy for every user of the PC, and uses it from startup, before anyone signs in.
 
 The modes:
 
 - **None**: Connect directly, with no proxy.
-- **Manual**: Use the proxy you enter here, for every user of this PC. You can also enter a whole URL in the host
-  box, such as `http://alice:correct-horse@proxy.example.com:3128`. A login in the URL is saved by the tunnel
-  service, applies before anyone signs in, and shows afterward as `http://alice:****@proxy.example.com:3128`.
-- **System**: Use the proxy in each user's Windows proxy settings (**Settings > Network & internet > Proxy >
-  Manual proxy setup**). This is for a PC whose users each get their proxy from Windows, often through Group Policy.
-  A setup script (PAC file) or **Automatically detect settings** is not used. If Windows lists a proxy per protocol,
-  the HTTPS one is used, else the HTTP one.
+- **Manual**: Use the proxy you enter here. You can also enter a whole URL in the host box, such as
+  `http://alice:correct-horse@proxy.example.com:3128`. The tunnel service then saves the login with the URL, for
+  every user of the PC. It shows afterward as `http://alice:****@proxy.example.com:3128`.
+- **System**: Use the proxy in your Windows proxy settings (**Settings > Network & internet > Proxy > Manual proxy
+  setup**), as they are when you click **Save**. Ziti Desktop Edge does not follow later changes. A setup
+  script (PAC file) or **Automatically detect settings** is not used. If Windows lists a proxy per protocol, the
+  HTTPS one is used, else the HTTP one.
+
+If the tunnel service was started with a proxy of its own (its `-x` option or the `HTTP_PROXY` variable), it keeps
+that proxy and refuses the one you save here.
 
 The fields:
 
 - **Username** and **Password**: Your login for the proxy. Ziti Desktop Edge saves it in Windows Credential Manager
-  under your Windows account, so other users of the PC don't get it. When you sign out, the tunnel service drops it,
-  and identities disconnect until the next user's login arrives.
+  under your Windows account, so other users of the PC don't get it. Enter a login here or in the URL, not both.
 - **Test Proxy**: Opens a connection through the proxy to the controller of your first identity and shows the
   proxy's answer, such as `OK: connected to the controller`. You need at least one identity to test.
 
 If the URL in the host box shows a saved password as `****` and you change the URL, type the password again.
-
-## Proxy set by your organization
-
-An administrator can set the proxy with the **Configure HTTP Proxy** Group Policy. The menu then shows **Proxy
-managed by your organization**, and you can't change the mode, host or port. A policy can't set a proxy login, so you
-still enter your own **Username** and **Password**. The registry values behind the policy are listed in
-[`ZitiUpdateService/windows/gpo/README.md`](../../ZitiUpdateService/windows/gpo/README.md).
 
 ## Sign in to the proxy
 
@@ -61,9 +57,11 @@ Saved logins are listed in **Credential Manager > Windows Credentials**, one per
 
 ## Signing out and switching users
 
-The tunnel service runs for the whole PC, but in **System** mode, and for a proxy that asks for a login, it uses the
-proxy and login of the user at the console. When you sign out, it forgets yours and waits for the next user's Ziti
-Desktop Edge to send theirs. Until then, no identity connects. After you switch back to your session or unlock it,
-Ziti Desktop Edge sends your proxy and login again.
+The tunnel service runs for the whole PC, so the proxy you save applies to every user. The proxy stays when you sign
+out, switch users or disconnect from Remote Desktop. The login in **Username** and **Password** does not: the tunnel
+service forgets it, and no identity connects until the next user's Ziti Desktop Edge sends their saved login. A user
+with no saved login gets the **Proxy Login** screen. A proxy that needs no login keeps working. After you switch
+back to your session, unlock it or reconnect over Remote Desktop, Ziti Desktop Edge sends your login if the tunnel
+service still waits for one.
 
 If **System** mode is set and your Windows settings have no proxy, your identities connect directly.

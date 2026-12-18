@@ -70,9 +70,6 @@ namespace ZitiUpdateService.Utils {
         private static int?    _maintenanceWindowDayOfMonth;
         private static MaintenanceWindowMonthlyMode? _maintenanceWindowMonthlyMode;
         private static MaintenanceWindowMonthlyOrdinal? _maintenanceWindowMonthlyOrdinal;
-        private static ProxyMode? _proxyMode;
-        private static string  _proxyHost;
-        private static int?    _proxyPort;
 
         /// <summary>
         /// Reads all policy values from the registry.  Called once at startup and again
@@ -94,9 +91,6 @@ namespace ZitiUpdateService.Utils {
             _maintenanceWindowDayOfMonth = null;
             _maintenanceWindowMonthlyMode = null;
             _maintenanceWindowMonthlyOrdinal = null;
-            _proxyMode = null;
-            _proxyHost = null;
-            _proxyPort = null;
 
             try {
                 using (RegistryKey key = Registry.LocalMachine.OpenSubKey(RegistryPath)) {
@@ -124,15 +118,13 @@ namespace ZitiUpdateService.Utils {
                     ReadDword(key,  "MaintenanceWindowDayOfMonth",    v => _maintenanceWindowDayOfMonth = ClampDayOfMonth(v));
                     ReadDword(key,  "MaintenanceWindowMonthlyMode",   v => _maintenanceWindowMonthlyMode = ParseMonthlyMode(v));
                     ReadDword(key,  "MaintenanceWindowMonthlyOrdinal",v => _maintenanceWindowMonthlyOrdinal = ParseOrdinal(v));
-                    ReadProxy(key);
 
                     Logger.Info("Policy overrides loaded: " +
                                 "AutomaticUpdatesDisabled={0}, AutomaticUpdateURL={1}, UpdateTimer={2}, " +
                                 "InstallationReminder={3}, InstallationCritical={4}, AlivenessChecksBeforeAction={5}, " +
                                 "DeferInstallToRestart={6}, MaintenanceWindowStart={7}, MaintenanceWindowEnd={8}, " +
                                 "MaintenanceWindowFrequency={9}, MaintenanceWindowDayOfWeek={10}, MaintenanceWindowDayOfMonth={11}, " +
-                                "MaintenanceWindowMonthlyMode={12}, MaintenanceWindowMonthlyOrdinal={13}, " +
-                                "ProxyMode={14}, ProxyHost={15}, ProxyPort={16}",
+                                "MaintenanceWindowMonthlyMode={12}, MaintenanceWindowMonthlyOrdinal={13}",
                         _disableAutomaticUpdates?.ToString()         ?? "(not set)",
                         _updateStreamURL                             ?? "(not set)",
                         _updateIntervalSeconds?.ToString()           ?? "(not set)",
@@ -146,10 +138,7 @@ namespace ZitiUpdateService.Utils {
                         _maintenanceWindowDayOfWeek?.ToString()      ?? "(not set)",
                         _maintenanceWindowDayOfMonth?.ToString()     ?? "(not set)",
                         _maintenanceWindowMonthlyMode?.ToString()    ?? "(not set)",
-                        _maintenanceWindowMonthlyOrdinal?.ToString() ?? "(not set)",
-                        _proxyMode?.ToString()                       ?? "(not set)",
-                        _proxyHost                                   ?? "(not set)",
-                        _proxyPort?.ToString()                       ?? "(not set)");
+                        _maintenanceWindowMonthlyOrdinal?.ToString() ?? "(not set)");
                 }
             } catch (Exception ex) {
                 Logger.Error(ex, "Unexpected error reading policy registry settings");
@@ -176,7 +165,6 @@ namespace ZitiUpdateService.Utils {
                 case "MaintenanceWindowDayOfMonth": return _maintenanceWindowDayOfMonth.HasValue;
                 case "MaintenanceWindowMonthlyMode":    return _maintenanceWindowMonthlyMode.HasValue;
                 case "MaintenanceWindowMonthlyOrdinal": return _maintenanceWindowMonthlyOrdinal.HasValue;
-                case "ProxyMode":                   return _proxyMode.HasValue;
                 default:                            return false;
             }
         }
@@ -200,17 +188,7 @@ namespace ZitiUpdateService.Utils {
             _maintenanceWindowDayOfWeek.HasValue ||
             _maintenanceWindowDayOfMonth.HasValue ||
             _maintenanceWindowMonthlyMode.HasValue ||
-            _maintenanceWindowMonthlyOrdinal.HasValue ||
-            _proxyMode.HasValue;
-
-        /// <summary>The proxy mode set by policy, or null when the proxy is not policy-controlled.</summary>
-        internal static ProxyMode? PolicyProxyMode => _proxyMode;
-
-        /// <summary>The proxy host set by policy, set only when <see cref="PolicyProxyMode"/> is Manual.</summary>
-        internal static string PolicyProxyHost => _proxyHost;
-
-        /// <summary>The proxy port set by policy, set only when <see cref="PolicyProxyMode"/> is Manual.</summary>
-        internal static int? PolicyProxyPort => _proxyPort;
+            _maintenanceWindowMonthlyOrdinal.HasValue;
 
         // ---- Effective-value helpers -------------------------------------------------
         // Each returns the policy value if set, otherwise falls back to the supplied
@@ -375,17 +353,16 @@ namespace ZitiUpdateService.Utils {
             }
         }
 
-        private static (bool? disable, string url, int? interval, int? reminder, int? critical, int? aliveness, bool? defer, int? winStart, int? winEnd, MaintenanceWindowFrequency? freq, int? dow, int? dom, MaintenanceWindowMonthlyMode? mmode, MaintenanceWindowMonthlyOrdinal? mord, ProxyMode? proxyMode, string proxyHost, int? proxyPort) SnapshotFields() =>
+        private static (bool? disable, string url, int? interval, int? reminder, int? critical, int? aliveness, bool? defer, int? winStart, int? winEnd, MaintenanceWindowFrequency? freq, int? dow, int? dom, MaintenanceWindowMonthlyMode? mmode, MaintenanceWindowMonthlyOrdinal? mord) SnapshotFields() =>
             (_disableAutomaticUpdates, _updateStreamURL, _updateIntervalSeconds,
              _installationReminderSeconds, _installationCriticalSeconds, _alivenessChecksBeforeAction,
              _deferInstallToRestart, _maintenanceWindowStart, _maintenanceWindowEnd,
              _maintenanceWindowFrequency, _maintenanceWindowDayOfWeek, _maintenanceWindowDayOfMonth,
-             _maintenanceWindowMonthlyMode, _maintenanceWindowMonthlyOrdinal,
-             _proxyMode, _proxyHost, _proxyPort);
+             _maintenanceWindowMonthlyMode, _maintenanceWindowMonthlyOrdinal);
 
         private static void LogFieldChanges(
-            (bool? disable, string url, int? interval, int? reminder, int? critical, int? aliveness, bool? defer, int? winStart, int? winEnd, MaintenanceWindowFrequency? freq, int? dow, int? dom, MaintenanceWindowMonthlyMode? mmode, MaintenanceWindowMonthlyOrdinal? mord, ProxyMode? proxyMode, string proxyHost, int? proxyPort) before,
-            (bool? disable, string url, int? interval, int? reminder, int? critical, int? aliveness, bool? defer, int? winStart, int? winEnd, MaintenanceWindowFrequency? freq, int? dow, int? dom, MaintenanceWindowMonthlyMode? mmode, MaintenanceWindowMonthlyOrdinal? mord, ProxyMode? proxyMode, string proxyHost, int? proxyPort) after) {
+            (bool? disable, string url, int? interval, int? reminder, int? critical, int? aliveness, bool? defer, int? winStart, int? winEnd, MaintenanceWindowFrequency? freq, int? dow, int? dom, MaintenanceWindowMonthlyMode? mmode, MaintenanceWindowMonthlyOrdinal? mord) before,
+            (bool? disable, string url, int? interval, int? reminder, int? critical, int? aliveness, bool? defer, int? winStart, int? winEnd, MaintenanceWindowFrequency? freq, int? dow, int? dom, MaintenanceWindowMonthlyMode? mmode, MaintenanceWindowMonthlyOrdinal? mord) after) {
 
             void Log(string name, object oldVal, object newVal) {
                 string o = oldVal?.ToString() ?? "(not set)";
@@ -408,9 +385,6 @@ namespace ZitiUpdateService.Utils {
             Log("MaintenanceWindowDayOfMonth", before.dom,       after.dom);
             Log("MaintenanceWindowMonthlyMode",    before.mmode, after.mmode);
             Log("MaintenanceWindowMonthlyOrdinal", before.mord,  after.mord);
-            Log("ProxyMode",                   before.proxyMode, after.proxyMode);
-            Log("ProxyHost",                   before.proxyHost, after.proxyHost);
-            Log("ProxyPort",                   before.proxyPort, after.proxyPort);
         }
 
         // ---- Private helpers --------------------------------------------------------
@@ -446,35 +420,6 @@ namespace ZitiUpdateService.Utils {
             }
             Logger.Warn("Policy MaintenanceWindowMonthlyOrdinal={0} not a valid ordinal (1=First..5=Last), ignoring", v);
             return null;
-        }
-
-        // A Manual policy without a usable host and port locks nothing, so the user's own proxy setting stays in effect.
-        private static void ReadProxy(RegistryKey key) {
-            if (!(key.GetValue("ProxyMode") is int mode)) {
-                return;
-            }
-            if (!Enum.IsDefined(typeof(ProxyMode), mode)) {
-                Logger.Warn("Policy ProxyMode={0} not a valid mode (0=None, 1=Manual, 2=System), ignoring", mode);
-                return;
-            }
-            ProxyMode proxyMode = (ProxyMode)mode;
-            if (proxyMode != ProxyMode.Manual) {
-                _proxyMode = proxyMode;
-                return;
-            }
-            string host = (key.GetValue("ProxyHost") as string)?.Trim();
-            object port = key.GetValue("ProxyPort");
-            if (string.IsNullOrEmpty(host) || Uri.CheckHostName(host) == UriHostNameType.Unknown) {
-                Logger.Error("Policy ProxyMode=Manual ignored: ProxyHost '{0}' is not a host name or IP address", host);
-                return;
-            }
-            if (!(port is int portNumber) || portNumber < 1 || portNumber > 65535) {
-                Logger.Error("Policy ProxyMode=Manual ignored: ProxyPort '{0}' is not a DWORD from 1 to 65535", port);
-                return;
-            }
-            _proxyMode = proxyMode;
-            _proxyHost = host;
-            _proxyPort = portNumber;
         }
 
         // Day-of-month is 1-28 (avoids Feb/30 edge cases) plus the LastDay sentinel (32 = last day of current month).

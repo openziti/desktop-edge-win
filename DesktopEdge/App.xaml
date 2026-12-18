@@ -568,6 +568,11 @@
                 <Setter Property="FontSize" Value="13"/>
                 <Setter Property="Foreground" Value="Black"/>
                 <Setter Property="FontFamily" Value="pack://application:,,,/Assets/Fonts/#Open Sans"/>
+                <Style.Triggers>
+                    <Trigger Property="IsEnabled" Value="False">
+                        <Setter Property="Background" Value="{StaticResource ComboBox.Disabled.Background}"/>
+                    </Trigger>
+                </Style.Triggers>
             </Style>
             <Style x:Key="FormTextBox" TargetType="{x:Type TextBox}" BasedOn="{StaticResource FormInput}"/>
             <!-- The Border style in FormInput's resources does not reach the theme's PasswordBox template, so the corner is set here -->

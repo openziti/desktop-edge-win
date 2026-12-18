@@ -299,12 +299,6 @@
                 </StackPanel>
 
                 <StackPanel Name="ConfigItems" Visibility="Collapsed" Orientation="Vertical" HorizontalAlignment="Stretch">
-                    <Border x:Name="ProxyManagedBanner" Visibility="{Binding ProxyLocked,Converter={StaticResource BoolToVisibility}}"
-                            Background="#1a3a6e" CornerRadius="5" Margin="0,0,0,4" Padding="10,7">
-                        <TextBlock Foreground="White" FontSize="12" TextWrapping="Wrap">
-                            &#x1F512; Proxy managed by your organization
-                        </TextBlock>
-                    </Border>
                     <local:MenuEditItem x:Name="ConfigIp" HorizontalAlignment="Stretch" Width="Auto" Label="IPv4 Address:"></local:MenuEditItem>
                     <local:MenuEditItem x:Name="ConfigSubnet" HorizontalAlignment="Stretch" Width="Auto" Label="Subnet Mask:"></local:MenuEditItem>
                     <local:MenuEditItem x:Name="ConfigMtu" HorizontalAlignment="Stretch" Width="Auto" Label="MTU:"></local:MenuEditItem>
@@ -314,7 +308,7 @@
                     <local:MenuEditItem x:Name="ConfigL2Enabled" HorizontalAlignment="Stretch" Width="Auto" Label="L2 Enabled:"></local:MenuEditItem>
                     <local:MenuEditItem x:Name="ConfigUsePcap" HorizontalAlignment="Stretch" Width="Auto" Label="Use Pcap:"></local:MenuEditItem>
                     <local:MenuEditItem x:Name="ConfigPcapInterface" HorizontalAlignment="Stretch" Width="Auto" Label="Pcap Interface:"></local:MenuEditItem>
-                    <local:MenuEditItem x:Name="ConfigProxy" HorizontalAlignment="Stretch" Width="Auto" Label="{Binding ProxyLabel}" Value="{Binding ActiveProxyText}"></local:MenuEditItem>
+                    <local:MenuEditItem x:Name="ConfigProxy" HorizontalAlignment="Stretch" Width="Auto" Label="HTTP Proxy:" Value="{Binding ActiveProxyText}"></local:MenuEditItem>
                     <local:StyledButton x:Name="EditButton" OnClick="ShowEdit_Click" Label="Edit Values" Grid.Row="8" Margin="0,20,0,0"></local:StyledButton>
                 </StackPanel>
                 <ScrollViewer Name="IdListScrollView" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Auto" CanContentScroll="True" ClipToBounds="True" Visibility="Collapsed">
@@ -467,8 +461,8 @@
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <Label Content="{Binding ProxyLabel}" Style="{StaticResource FormLabel}"/>
-                        <ComboBox x:Name="ProxyModeNew" Grid.Column="1" ItemsSource="{Binding ProxyModes}" SelectedItem="{Binding SelectedProxyMode}" IsEnabled="{Binding IsProxyModeEditable}" Style="{StaticResource FormComboBox}"/>
+                        <Label Content="HTTP Proxy:" Style="{StaticResource FormLabel}"/>
+                        <ComboBox x:Name="ProxyModeNew" Grid.Column="1" ItemsSource="{Binding ProxyModes}" SelectedItem="{Binding SelectedProxyMode}" Style="{StaticResource FormComboBox}"/>
                         <local:StyledButton x:Name="TestProxyButton" Grid.Column="2" Width="110" Margin="6,0,0,0" VerticalAlignment="Center" ButtonMargin="0" OnClick="TestProxy_Click" Label="Test Proxy" Visibility="{Binding ShowsProxyFields, Converter={StaticResource BoolToVisibility}}"></local:StyledButton>
                     </Grid>
                     <Grid Style="{StaticResource FormRow}" Visibility="{Binding ShowsProxyFields, Converter={StaticResource BoolToVisibility}}">
@@ -509,7 +503,7 @@
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
                         <Label Content="Username:" Style="{StaticResource FormLabel}"/>
-                        <TextBox x:Name="ProxyUsernameNew" Grid.Column="1" Text="{Binding ProxyUsername, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormTextBox}"/>
+                        <TextBox x:Name="ProxyUsernameNew" Grid.Column="1" Text="{Binding ProxyUsername, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsProxyLoginEditable}" Style="{StaticResource FormTextBox}"/>
                     </Grid>
                     <Grid Style="{StaticResource FormRow}" Visibility="{Binding ShowsProxyFields, Converter={StaticResource BoolToVisibility}}">
                         <Grid.ColumnDefinitions>
@@ -517,7 +511,7 @@
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
                         <Label Content="Password:" Style="{StaticResource FormLabel}"/>
-                        <PasswordBox x:Name="ProxyPasswordNew" Grid.Column="1" PasswordChanged="ProxyPassword_Changed" Style="{StaticResource FormPasswordBox}"/>
+                        <PasswordBox x:Name="ProxyPasswordNew" Grid.Column="1" IsEnabled="{Binding IsProxyLoginEditable}" PasswordChanged="ProxyPassword_Changed" Style="{StaticResource FormPasswordBox}"/>
                     </Grid>
                 </StackPanel>
             </StackPanel>

@@ -57,7 +57,7 @@ namespace ZitiDesktopEdge.ServiceClient {
         public event EventHandler<PostureStatusEvent> OnPostureStatusEvent;
         public event EventHandler<ProxyEvent> OnProxyEvent;
 
-        // Held from a request's send until its reply is read. Proxy events send SetUserProxy while another request
+        // Held from a request's send until its reply is read. Proxy events send SetProxy while another request
         // can be waiting on ipcReader, and two reads at once take each other's reply.
         private readonly SemaphoreSlim _rpcLock = new SemaphoreSlim(1, 1);
 
@@ -571,23 +571,6 @@ namespace ZitiDesktopEdge.ServiceClient {
             if (resp?.Code != 0) {
                 Logger.Warn("ziti-edge-tunnel rejected the proxy. {0} {1}", resp?.Message, resp?.Error);
                 throw new ServiceException("Failed to set the proxy", resp, resp?.Error);
-            }
-            return resp;
-        }
-
-        async public Task<SvcResponse> SetUserProxyAsync(SetUserProxyPayload userProxy) {
-            SvcResponse resp = null;
-            try {
-                await sendDataClientAsync(new SetUserProxyFunction(userProxy));
-                resp = await readDataClientAsync<SvcResponse>(ipcReader);
-            } catch (Exception ex) {
-                Logger.Error(ex, "Unexpected error");
-                CommunicationError(ex);
-                throw;
-            }
-            if (resp?.Code != 0) {
-                Logger.Warn("ziti-edge-tunnel rejected the user's proxy. {0} {1}", resp?.Message, resp?.Error);
-                throw new ServiceException("Failed to set the user's proxy", resp, resp?.Error);
             }
             return resp;
         }

@@ -202,7 +202,6 @@ namespace ZitiDesktopEdge {
             state = (ZDEWViewState)Application.Current.Properties["ZDEWViewState"];
             policyViewModel = (ManagedSettingsViewModel)Application.Current.Properties["ManagedSettingsViewModel"];
             proxyViewModel = (ProxySettingsViewModel)Application.Current.Properties["ProxySettingsViewModel"];
-            ProxyManagedBanner.DataContext = proxyViewModel;
             ConfigProxy.DataContext = proxyViewModel;
             ProxyEditFields.DataContext = proxyViewModel;
             proxyViewModel.PropertyChanged += CopyProxyPasswordToBox;

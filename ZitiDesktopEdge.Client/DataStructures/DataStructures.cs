@@ -243,24 +243,22 @@ namespace ZitiDesktopEdge.DataStructures {
         public SetLogLevelPayload Data { get; set; }
     }
 
+    /// <summary>
+    /// A Url with a login in it is saved by ziti-edge-tunnel for every user. Any other Url, with Username and Password,
+    /// lasts until the sender signs out. A null Url removes both.
+    /// </summary>
     public class SetProxyPayload {
-        public string Mode { get; set; }
         public string Url { get; set; }
+        public string Username { get; set; }
+        public string Password { get; set; }
     }
 
     /// <summary>
-    /// ziti-edge-tunnel's Proxy section. Url is the proxy in use: the one SetUserProxy gave, else the saved one.
-    /// WaitingForSystemProxy is true while Mode system waits for SetUserProxy to send the user's proxy,
-    /// ProxyAuthRequired while ziti-edge-tunnel waits for a login after the proxy answered 407.
+    /// ziti-edge-tunnel's Proxy section. Url is the proxy in use, its password masked. ProxyAuthRequired is true while
+    /// ziti-edge-tunnel waits for a login, after the proxy answered 407 or the sender of the login signed out.
     /// </summary>
     public class ProxyInfo {
-        public const string NoneMode = "none";
-        public const string ManualMode = "manual";
-        public const string SystemMode = "system";
-
-        public string Mode { get; set; }
         public string Url { get; set; }
-        public bool WaitingForSystemProxy { get; set; }
         public bool ProxyAuthRequired { get; set; }
         public bool ProxyLoginRejected { get; set; }
     }
@@ -275,20 +273,6 @@ namespace ZitiDesktopEdge.DataStructures {
             this.Data = proxy;
         }
         public SetProxyPayload Data { get; set; }
-    }
-
-    public class SetUserProxyPayload {
-        public string Url { get; set; }
-        public string Username { get; set; }
-        public string Password { get; set; }
-    }
-
-    public class SetUserProxyFunction : ServiceFunction, ISecretPayload {
-        public SetUserProxyFunction(SetUserProxyPayload userProxy) {
-            this.Command = "SetUserProxy";
-            this.Data = userProxy;
-        }
-        public SetUserProxyPayload Data { get; set; }
     }
 
     public class ZitiDumpPayloadFunction {
@@ -612,21 +596,8 @@ namespace ZitiDesktopEdge.DataStructures {
         System,
     }
 
-    public class ProxyConfigRequest : ActionEvent, ISecretPayload {
-        public ProxyMode Mode { get; set; }
-        public string Host { get; set; }
-        public int Port { get; set; }
-        /// <summary>The login in a Manual proxy url, saved by ziti-edge-tunnel for every user. Null sends no login.</summary>
-        public string Username { get; set; }
-        /// <summary>Empty for a url with a username and no password.</summary>
-        public string Password { get; set; }
-    }
-
     public class MonitorServiceStatusEvent : SvcResponse {
         public string Status { get; set; }
-        public ProxyMode ProxyMode { get; set; }
-        public string ProxyUrl { get; set; }
-        public bool ProxyLocked { get; set; }
         public string ReleaseStream { get; set; }
         public string AutomaticUpgradeDisabled { get; set; }
         public bool   AutomaticUpgradeDisabledLocked { get; set; }

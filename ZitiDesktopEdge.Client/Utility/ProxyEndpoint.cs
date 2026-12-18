@@ -23,19 +23,6 @@ namespace ZitiDesktopEdge.Utility {
             return "http://" + FormatHostAndPort(host, port);
         }
 
-        public static string FormatUrlWithLogin(string host, int port, string username, string password) {
-            string login = Uri.EscapeDataString(username);
-            if (password.Length > 0) {
-                login += ":" + Uri.EscapeDataString(password);
-            }
-            return $"http://{login}@{FormatHostAndPort(host, port)}";
-        }
-
-        public static string StripPassword(string url) {
-            UriBuilder withoutPassword = new UriBuilder(url) { Password = "" };
-            return withoutPassword.Uri.ToString();
-        }
-
         public static string ParseUsername(string url) {
             string login = new Uri(url).UserInfo;
             if (login.Length == 0) {
