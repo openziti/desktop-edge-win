@@ -73,9 +73,9 @@ namespace ZitiDesktopEdge.Properties {
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("None")]
-        public string ProxyMode {
+        public global::ZitiDesktopEdge.DataStructures.ProxyMode ProxyMode {
             get {
-                return ((string)(this["ProxyMode"]));
+                return ((global::ZitiDesktopEdge.DataStructures.ProxyMode)(this["ProxyMode"]));
             }
             set {
                 this["ProxyMode"] = value;

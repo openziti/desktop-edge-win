@@ -40,7 +40,7 @@ namespace ZitiDesktopEdge.ViewModels {
 
         public event PropertyChangedEventHandler PropertyChanged;
 
-        public event Action UserProxySent;
+        public event Action ProxySaved;
 
         public ProxySettingsViewModel() {
             TestCommand = new ActionCommand(async () => await TestAsync());
@@ -82,12 +82,7 @@ namespace ZitiDesktopEdge.ViewModels {
         /// <summary>A proxy url in the host box carries the port.</summary>
         public bool IsProxyPortEditable => IsProxyEndpointEditable && !HostIsUrl;
 
-        public bool IsProxyLoginEditable {
-            get {
-                Uri hostUrl = HostUrl;
-                return hostUrl == null || hostUrl.UserInfo.Length == 0;
-            }
-        }
+        public bool IsProxyLoginEditable => !HostContainsLogin;
 
         public bool ShowsProxyFields => SelectedProxyMode != ProxyMode.None;
 
@@ -116,6 +111,13 @@ namespace ZitiDesktopEdge.ViewModels {
                     return null;
                 }
                 return hostUrl;
+            }
+        }
+
+        private bool HostContainsLogin {
+            get {
+                Uri hostUrl = HostUrl;
+                return hostUrl != null && hostUrl.UserInfo.Length > 0;
             }
         }
 
@@ -151,7 +153,7 @@ namespace ZitiDesktopEdge.ViewModels {
         /// <summary>Its password is masked.</summary>
         private string _proxyInUseUrl;
 
-        public ProxyMode UserProxyMode => (ProxyMode)Enum.Parse(typeof(ProxyMode), Settings.Default.ProxyMode);
+        public ProxyMode SavedProxyMode => Settings.Default.ProxyMode;
 
         public DnsEndPoint ProxyInUse {
             get {
@@ -162,9 +164,9 @@ namespace ZitiDesktopEdge.ViewModels {
             }
         }
 
-        public string ActiveProxyText {
+        public string ProxyInUseText {
             get {
-                if (UserProxyMode == ProxyMode.System) {
+                if (SavedProxyMode == ProxyMode.System) {
                     return "System";
                 }
                 if (_proxyInUseUrl == null) {
@@ -174,7 +176,7 @@ namespace ZitiDesktopEdge.ViewModels {
             }
         }
 
-        public static SetProxyPayload BuildSetProxyPayload(string url, NetworkCredential login) {
+        private static SetProxyPayload BuildSetProxyPayload(string url, NetworkCredential login) {
             SetProxyPayload proxy = new SetProxyPayload { Url = url, Username = null, Password = null };
             if (login != null) {
                 proxy.Username = login.UserName;
@@ -193,7 +195,7 @@ namespace ZitiDesktopEdge.ViewModels {
                     return null;
                 }
                 // a save that keeps System mode does not need the system proxy, so only a switch to System is blocked
-                bool switchesToSystemProxy = SelectedProxyMode == ProxyMode.System && UserProxyMode != ProxyMode.System;
+                bool switchesToSystemProxy = SelectedProxyMode == ProxyMode.System && SavedProxyMode != ProxyMode.System;
                 if (switchesToSystemProxy && _systemProxyError != null) {
                     return _systemProxyError;
                 }
@@ -202,11 +204,8 @@ namespace ZitiDesktopEdge.ViewModels {
                     if (hostUrl == null || hostUrl.Scheme != Uri.UriSchemeHttp) {
                         return "Enter the proxy url as http://host:port.";
                     }
-                    if (ProxyEndpoint.HasMaskedPassword(ProxyHost.Trim()) && !KeepsActiveManualProxy) {
+                    if (ProxyEndpoint.HasMaskedPassword(ProxyHost.Trim()) && !KeepsProxyInUse) {
                         return "Type the proxy password in the url again.";
-                    }
-                    if (ProxyEndpoint.ParseUsername(ProxyHost.Trim()) != null && ProxyUsername.Length > 0) {
-                        return "Put the proxy login in the url or in Username and Password, not both.";
                     }
                 } else if (IsManualProxy) {
                     if (ProxyHost.Contains("@")) {
@@ -231,31 +230,31 @@ namespace ZitiDesktopEdge.ViewModels {
                 return;
             }
             _proxyInUseUrl = proxyInUseUrl;
-            OnPropertyChanged(nameof(ActiveProxyText));
+            OnPropertyChanged(nameof(ProxyInUseText));
         }
 
         public void ResetFields() {
-            ProxyMode mode = UserProxyMode;
-            bool proxyInUseCarriesLogin = _proxyInUseUrl != null && ProxyEndpoint.ParseUsername(_proxyInUseUrl) != null;
-            if (mode == ProxyMode.System) {
+            ProxyMode savedProxyMode = SavedProxyMode;
+            bool proxyInUseContainsLogin = _proxyInUseUrl != null && ProxyEndpoint.ParseUsername(_proxyInUseUrl) != null;
+            if (savedProxyMode == ProxyMode.System) {
                 SelectProxyMode(ProxyMode.System);
                 // each open would repeat "no system proxy" for nothing, but a lookup error still needs fixing
                 if (_systemProxyError != null) {
                     OnShowBlurb?.Invoke(_systemProxyError);
                 }
-            } else if (mode == ProxyMode.Manual && proxyInUseCarriesLogin) {
+            } else if (proxyInUseContainsLogin) {
                 // the url saved with its login shows as ziti-edge-tunnel's status gives it, the password masked
                 SelectedProxyMode = ProxyMode.Manual;
                 ProxyHost = _proxyInUseUrl;
                 FillLogin(null);
-            } else if (mode == ProxyMode.Manual && _proxyInUseUrl != null) {
+            } else if (_proxyInUseUrl != null) {
                 DnsEndPoint proxy = ProxyEndpoint.ParseEndpoint(_proxyInUseUrl);
                 SelectedProxyMode = ProxyMode.Manual;
                 ProxyHost = proxy.Host;
                 ProxyPort = proxy.Port.ToString();
                 FillLoginFromStore(proxy.Host, proxy.Port);
             } else {
-                SelectedProxyMode = mode;
+                SelectedProxyMode = savedProxyMode;
                 ProxyHost = "";
                 ProxyPort = "";
                 FillLogin(null);
@@ -306,50 +305,43 @@ namespace ZitiDesktopEdge.ViewModels {
         }
 
         public async Task<bool> SaveIfChangedAsync() {
-            ProxyMode userMode = UserProxyMode;
+            ProxyMode savedProxyMode = SavedProxyMode;
             if (SelectedProxyMode == ProxyMode.None) {
-                if (userMode == ProxyMode.None) {
+                if (savedProxyMode == ProxyMode.None && _proxyInUseUrl == null) {
                     return true;
                 }
-                return await SendAndSaveAsync(BuildSetProxyPayload(null, null), ProxyMode.None);
+                return await SendProxyAndSaveModeAsync(null, null, ProxyMode.None);
             }
-            bool proxyChanged;
-            if (SelectedProxyMode == ProxyMode.System) {
-                proxyChanged = userMode != ProxyMode.System;
-            } else {
-                proxyChanged = !KeepsActiveManualProxy;
-            }
-            if (!proxyChanged && !LoginChanged()) {
+            if (KeepsProxyInUse && !LoginChanged()) {
+                SaveProxyMode(SelectedProxyMode);
                 return true;
             }
             string url = ProxyHost.Trim();
-            bool urlCarriesLogin = HostIsUrl && ProxyEndpoint.ParseUsername(url) != null;
-            if (IsManualProxy && urlCarriesLogin) {
-                return await SendAndSaveAsync(BuildSetProxyPayload(url, null), ProxyMode.Manual);
+            if (IsManualProxy && HostContainsLogin) {
+                return await SendProxyAndSaveModeAsync(url, null, ProxyMode.Manual);
             }
             DnsEndPoint proxy = EnteredProxy;
             if (proxy == null) {
                 // System with no system proxy set connects directly
-                return await SendAndSaveAsync(BuildSetProxyPayload(null, null), SelectedProxyMode);
+                return await SendProxyAndSaveModeAsync(null, null, SelectedProxyMode);
             }
             // saved before SetProxy, since a 407 to it makes the UI send ziti-edge-tunnel the saved login
-            if (!ReplaceUserLogin(proxy)) {
+            if (!ReplaceSavedLogin(proxy)) {
                 return false;
             }
-            SetProxyPayload userProxy = BuildSetProxyPayload(ProxyEndpoint.FormatUrl(proxy.Host, proxy.Port), _savedLogin);
-            return await SendAndSaveAsync(userProxy, SelectedProxyMode);
+            return await SendProxyAndSaveModeAsync(ProxyEndpoint.FormatUrl(proxy.Host, proxy.Port), _savedLogin, SelectedProxyMode);
         }
 
-        private bool KeepsActiveManualProxy {
+        private bool KeepsProxyInUse {
             get {
-                if (UserProxyMode != ProxyMode.Manual) {
-                    return false;
-                }
-                if (HostIsUrl && ProxyEndpoint.ParseUsername(ProxyHost.Trim()) != null) {
+                if (HostContainsLogin) {
                     return ProxyHost.Trim() == _proxyInUseUrl;
                 }
                 DnsEndPoint proxy = EnteredProxy;
-                return proxy != null && ProxyEndpoint.FormatUrl(proxy.Host, proxy.Port) == _proxyInUseUrl;
+                if (proxy == null) {
+                    return _proxyInUseUrl == null;
+                }
+                return ProxyEndpoint.FormatUrl(proxy.Host, proxy.Port) == _proxyInUseUrl;
             }
         }
 
@@ -367,7 +359,7 @@ namespace ZitiDesktopEdge.ViewModels {
             }
         }
 
-        private bool ReplaceUserLogin(DnsEndPoint proxy) {
+        private bool ReplaceSavedLogin(DnsEndPoint proxy) {
             try {
                 if (ProxyUsername.Length == 0) {
                     SavedProxyLogins.Delete(proxy.Host, proxy.Port);
@@ -385,10 +377,10 @@ namespace ZitiDesktopEdge.ViewModels {
             return true;
         }
 
-        internal static async Task<string> SendProxyAsync(SetProxyPayload proxy) {
+        internal static async Task<string> SendProxyAsync(string url, NetworkCredential login) {
             DataClient client = (DataClient)Application.Current.Properties["ServiceClient"];
             try {
-                await client.SetProxyAsync(proxy);
+                await client.SetProxyAsync(BuildSetProxyPayload(url, login));
             } catch (ServiceException ex) {
                 Logger.Error(ex, "SetProxy failed: {error}", ex.AdditionalInfo);
                 return "Error: " + ex.AdditionalInfo;
@@ -399,17 +391,22 @@ namespace ZitiDesktopEdge.ViewModels {
             return null;
         }
 
-        private async Task<bool> SendAndSaveAsync(SetProxyPayload proxy, ProxyMode mode) {
-            string sendError = await SendProxyAsync(proxy);
+        private async Task<bool> SendProxyAndSaveModeAsync(string url, NetworkCredential login, ProxyMode mode) {
+            string sendError = await SendProxyAsync(url, login);
             if (sendError != null) {
                 OnShowBlurb?.Invoke(sendError);
                 return false;
             }
             Logger.Info("sent ziti-edge-tunnel the proxy for mode {proxyMode}", mode);
-            Settings.Default.ProxyMode = mode.ToString();
-            Settings.Default.Save();
-            UserProxySent?.Invoke();
+            SaveProxyMode(mode);
+            ProxySaved?.Invoke();
             return true;
+        }
+
+        private void SaveProxyMode(ProxyMode mode) {
+            Settings.Default.ProxyMode = mode;
+            Settings.Default.Save();
+            OnPropertyChanged(nameof(ProxyInUseText));
         }
 
         private bool LoginChanged() {

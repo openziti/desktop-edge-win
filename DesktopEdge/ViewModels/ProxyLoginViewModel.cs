@@ -16,7 +16,6 @@
 
 using System;
 using System.ComponentModel;
-using System.IO;
 using System.Net;
 using System.Threading.Tasks;
 using System.Windows;
@@ -25,7 +24,6 @@ using Microsoft.Win32;
 using NLog;
 using Ziti.Desktop.Edge.Utils;
 using ZitiDesktopEdge.DataStructures;
-using ZitiDesktopEdge.ServiceClient;
 using ZitiDesktopEdge.Utility;
 
 namespace ZitiDesktopEdge.ViewModels {
@@ -60,7 +58,7 @@ namespace ZitiDesktopEdge.ViewModels {
 
         public ProxyLoginViewModel(ProxySettingsViewModel proxySettings) {
             _proxySettings = proxySettings;
-            _proxySettings.UserProxySent += () => _loginRejected = false;
+            _proxySettings.ProxySaved += () => _loginRejected = false;
             SaveCommand = new ActionCommand(async () => await SendLoginFromScreenAsync());
             SystemEvents.SessionSwitch += OnSessionSwitch;
         }
@@ -72,14 +70,14 @@ namespace ZitiDesktopEdge.ViewModels {
             if (e.Reason != SessionSwitchReason.SessionUnlock) {
                 return;
             }
-            Application.Current.Dispatcher.BeginInvoke(new Action(SendSavedLoginAtConsole));
+            Application.Current.Dispatcher.BeginInvoke(new Action(ResendSavedLogin));
         }
 
-        private async void SendSavedLoginAtConsole() {
+        private async void ResendSavedLogin() {
             if (!_proxyAuthRequired || _loginRejected) {
                 return;
             }
-            Logger.Info("the user's session is at the console again, sending ziti-edge-tunnel their proxy login");
+            Logger.Info("the user's session is back, resending ziti-edge-tunnel their proxy login");
             await SendSavedLoginAsync();
         }
 
@@ -241,7 +239,7 @@ namespace ZitiDesktopEdge.ViewModels {
                 return;
             }
             _sentFromLoginScreen = false;
-            await SendAsync(proxyUrl, login);
+            await SendLoginAsync(proxyUrl, login);
         }
 
         private async Task SendLoginFromScreenAsync() {
@@ -255,21 +253,20 @@ namespace ZitiDesktopEdge.ViewModels {
                 return;
             }
             _sentFromLoginScreen = true;
-            await SendAsync(ProxyEndpoint.FormatUrl(proxy.Host, proxy.Port), new NetworkCredential(Username, Password));
+            await SendLoginAsync(ProxyEndpoint.FormatUrl(proxy.Host, proxy.Port), new NetworkCredential(Username, Password));
         }
 
-        private async Task SendAsync(string proxyUrl, NetworkCredential login) {
-            SetProxyPayload userProxy = ProxySettingsViewModel.BuildSetProxyPayload(proxyUrl, login);
+        private async Task SendLoginAsync(string proxyUrl, NetworkCredential login) {
             // the proxy event can arrive before the reply
             _sentProxyUrl = proxyUrl;
             _sentLogin = login;
-            string sendError = await ProxySettingsViewModel.SendProxyAsync(userProxy);
+            string sendError = await ProxySettingsViewModel.SendProxyAsync(proxyUrl, login);
             if (sendError != null) {
                 _sentFromLoginScreen = false;
                 OnError?.Invoke(sendError);
                 return;
             }
-            Logger.Info("sent ziti-edge-tunnel the user's proxy {proxyUrl}, username {proxyUsername}", proxyUrl, userProxy.Username);
+            Logger.Info("sent ziti-edge-tunnel the user's proxy {proxyUrl}, username {proxyUsername}", proxyUrl, login.UserName);
         }
 
         private void OnPropertyChanged(string propertyName) {
