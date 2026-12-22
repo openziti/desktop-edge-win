@@ -21,9 +21,12 @@ proxy for every user of the PC, and uses it from startup, before anyone signs in
 The modes:
 
 - **None**: Connect directly, with no proxy.
-- **Manual**: Use the proxy you enter here. You can also enter a whole URL in the host box, such as
-  `http://alice:correct-horse@proxy.example.com:3128`. The tunnel service then saves the login with the URL, for
-  every user of the PC. It shows afterward as `http://alice:****@proxy.example.com:3128`.
+- **Manual**: Use the proxy host and port you enter here, with your own **Username** and **Password** if the proxy
+  asks for a login. One login saved for every user of the PC is possible but not recommended: the tunnel service's
+  `config.json` holds its password in plain text. Use it only where identities must connect after a restart, with
+  nobody signed in to send a login. For it, enter a whole URL in the host box, such as
+  `http://alice:correct-horse@proxy.example.com:3128`. It shows afterward as
+  `http://alice:****@proxy.example.com:3128`.
 - **System**: Use the proxy in your Windows proxy settings (**Settings > Network & internet > Proxy > Manual proxy
   setup**), as they are when you click **Save**. Ziti Desktop Edge does not follow later changes. A setup
   script (PAC file) or **Automatically detect settings** is not used. If Windows lists a proxy per protocol, the
