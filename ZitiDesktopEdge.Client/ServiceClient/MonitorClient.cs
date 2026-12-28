@@ -126,12 +126,12 @@ namespace ZitiDesktopEdge.ServiceClient {
             return await readAsync<T>("monitor", reader, timeout);
         }
 
-        async public Task<MonitorServiceStatusEvent> StopServiceAsync() {
+        async public Task<MonitorServiceStatusEvent> StopServiceAsync(TimeSpan timeout) {
             await _rpcLock.WaitAsync();
             try {
                 ActionEvent action = new ActionEvent() { Op = "Stop", Action = "Normal" };
                 await sendMonitorClientAsync(action);
-                return await readMonitorClientAsync<MonitorServiceStatusEvent>(ipcReader);
+                return await readMonitorClientAsync<MonitorServiceStatusEvent>(ipcReader, timeout);
             } finally { _rpcLock.Release(); }
         }
 

@@ -29,16 +29,17 @@ namespace ZitiDesktopEdge.Server {
         private static ServiceController sc = new ServiceController("ziti");
         public static string ServiceStatus() {
             try {
+                // ServiceController caches Status from its first read until Refresh
+                sc.Refresh();
                 var status = sc.Status;
-                Logger.Debug("service status asked for. current value: {0}", sc.Status);
+                Logger.Debug("service status asked for. current value: {0}", status);
 
-                if (sc.Status == ServiceControllerStatus.StopPending) {
+                if (status == ServiceControllerStatus.StopPending) {
                     //ServiceControllerStatus is reporting 'stop pending' when the service crashes or is terminated by a user
                     //this is INCORRECT as the service is dead - it is not pending. Test for the process by name and if there's
                     //still a process - cool. if NOT - send the 'stopped' message...
                     var procs = System.Diagnostics.Process.GetProcessesByName("ziti-edge-tunnel");
-                    if (procs != null && procs.Length == 1) {
-                        // if there's more than one ziti-edge-tunnel that'd be bad too but we can't account for that here
+                    if (procs != null && procs.Length == 0) {
                         Logger.Warn("ServiceControllerStatus is StopPending but there is NO ziti-edge-tunnel process! report service is stopped");
                         return ServiceControllerStatus.Stopped.ToString();
                     }
