@@ -74,7 +74,10 @@ namespace ZitiDesktopEdge {
 
         public bool ShowUnexpectedFailure { get; set; }
 
+        public InterceptOnlyViewModel InterceptOnly => (InterceptOnlyViewModel)Application.Current.Properties["InterceptOnlyViewModel"];
+
         private bool _l2Enabled;
+        private bool _interceptOnlyAtOpen;
         public bool L2Enabled {
             get { return _l2Enabled; }
             set {
@@ -431,6 +434,7 @@ namespace ZitiDesktopEdge {
                 ConfigMtu.Value = Application.Current.Properties["mtu"]?.ToString();
                 ConfigDns.Value = Application.Current.Properties["dns"]?.ToString();
                 ConfigDnsEnabled.Value = Application.Current.Properties["dnsenabled"]?.ToString();
+                ConfigInterceptOnly.Value = InterceptOnly.IsOn.ToString();
                 ConfigL2Enabled.Value = ((Application.Current.Properties.Contains("L2Enabled")) ? Application.Current.Properties["L2Enabled"].ToString() : "False");
                 string storedPcap = (Application.Current.Properties.Contains("PcapInterface")) ? Application.Current.Properties["PcapInterface"]?.ToString() : "";
                 ConfigUsePcap.Value = (!string.IsNullOrEmpty(storedPcap)).ToString();
@@ -843,6 +847,7 @@ namespace ZitiDesktopEdge {
                 ComboBoxItem selectedMask = (ComboBoxItem)ConfigMaskNew.SelectedValue;
                 int prefixLength = Int32.Parse(selectedMask.Tag.ToString());
                 bool addDns = Convert.ToBoolean(AddDnsNew.IsChecked);
+                bool interceptOnly = Convert.ToBoolean(InterceptOnlyNew.IsChecked);
                 ConfigDnsEnabled.Value = addDns.ToString();
                 CheckRange();
                 int pageSize = Int32.Parse(ConfigePageSizeNew.Text);
@@ -860,8 +865,10 @@ namespace ZitiDesktopEdge {
                 } else {
                     Application.Current.Properties["L2Enabled"] = L2Enabled;
                     Application.Current.Properties["PcapInterface"] = pcapInterface;
-                    this.OnShowBlurb?.Invoke("Config Save, Please Restart Ziti to Update");
-                    this.CloseEdit();
+                    if (interceptOnly == _interceptOnlyAtOpen || await SendInterceptOnly(interceptOnly)) {
+                        this.OnShowBlurb?.Invoke("Config Save, Please Restart Ziti to Update");
+                        this.CloseEdit();
+                    }
                 }
                 logger.Info("Got response from update interface config task : {0}", response);
             } catch (DataStructures.ServiceException se) {
@@ -871,6 +878,23 @@ namespace ZitiDesktopEdge {
                 this.OnShowBlurb?.Invoke("Error: " + ex.Message);
                 logger.Error(ex, "unexpected error in update check: {0}", ex.Message);
             }
+        }
+
+        async private Task<bool> SendInterceptOnly(bool interceptOnly) {
+            DataClient client = (DataClient)Application.Current.Properties["ServiceClient"];
+            try {
+                await client.SetInterceptOnlyAsync(interceptOnly);
+            } catch (DataStructures.ServiceException se) {
+                MainWindow.ShowError(se.Message, se.AdditionalInfo);
+                return false;
+            } catch (Exception ex) {
+                logger.Error(ex, "unexpected error switching intercept only: {0}", ex.Message);
+                MainWindow.ShowError("Could Not Change Intercept Only", ex.Message);
+                return false;
+            }
+            InterceptOnly.IsOn = interceptOnly;
+            ConfigInterceptOnly.Value = interceptOnly.ToString();
+            return true;
         }
 
         /// <summary>
@@ -925,6 +949,9 @@ namespace ZitiDesktopEdge {
             } else {
                 // uncomment when we want to remove AddDnsNew.Visibility = Visibility.Collapsed;
             }
+
+            InterceptOnlyNew.IsChecked = InterceptOnly.IsOn;
+            _interceptOnlyAtOpen = InterceptOnly.IsOn;
 
             if (Application.Current.Properties.Contains("L2Enabled")) {
                 L2Enabled = (bool)Application.Current.Properties["L2Enabled"];

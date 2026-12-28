@@ -159,7 +159,7 @@
                             <ColumnDefinition Width="61*"/>
                         </Grid.ColumnDefinitions>
                         <Rectangle Margin="10,10,10,10" Fill="#070826" RadiusY="10" RadiusX="10" Grid.ColumnSpan="3"></Rectangle>
-                        <ListView x:Name="ServiceList" VirtualizingPanel.IsVirtualizing="True" UseLayoutRounding="True"
+                        <ListView x:Name="ServiceList" Grid.IsSharedSizeScope="True" VirtualizingPanel.IsVirtualizing="True" UseLayoutRounding="True"
                                   ScrollViewer.IsDeferredScrollingEnabled="True"
                                   ScrollViewer.ScrollChanged="Scrolled"
                                   VirtualizingPanel.VirtualizationMode="Recycling"
@@ -195,7 +195,7 @@
                                     <Grid Height="32">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="30"/>
+                                            <ColumnDefinition Width="Auto" MinWidth="30" SharedSizeGroup="Permissions"/>
                                             <ColumnDefinition Width="100"/>
                                             <ColumnDefinition x:Name="TimerColumn" Width="20" />
                                             <ColumnDefinition x:Name="WarningColumn" Width="20" />
@@ -212,7 +212,7 @@
                                         </StackPanel>
                                         <StackPanel Grid.Column="1" Grid.Row="1" VerticalAlignment="Center">
                                             <TextBlock x:Name="BindText" Style="{StaticResource HeaderTextBlock}" TextAlignment="Center"
-                                                       Text="{Binding BindString}" Height="Auto"
+                                                       Text="{Binding InterceptOnly.BindString, RelativeSource={RelativeSource AncestorType=local:IdentityDetails}}" Height="Auto"
                                                        Visibility="{Binding BindString, Converter={StaticResource NullToCollapsed}}"
                                             />
                                             <TextBlock x:Name="DialText" Style="{StaticResource HeaderTextBlock}" TextAlignment="Center"

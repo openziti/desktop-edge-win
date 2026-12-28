@@ -150,6 +150,7 @@
     <Compile Include="Utils\IdentityPolicyReader.cs" />
     <Compile Include="Utils\ManagedSettingsReader.cs" />
     <Compile Include="ViewModels\IdentityPolicyViewModel.cs" />
+    <Compile Include="ViewModels\InterceptOnlyViewModel.cs" />
     <Compile Include="ViewModels\ManagedSettingsViewModel.cs" />
     <Compile Include="ViewModels\AddIdentityViewModel.cs" />
     <Compile Include="ViewModels\MainViewModel.cs" />

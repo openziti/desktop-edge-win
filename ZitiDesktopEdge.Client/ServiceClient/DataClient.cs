@@ -542,6 +542,23 @@ namespace ZitiDesktopEdge.ServiceClient {
             return resp;
         }
 
+        async public Task<SvcResponse> SetInterceptOnlyAsync(bool interceptOnly) {
+            SvcResponse resp = null;
+            try {
+                await sendDataClientAsync(new SetInterceptOnlyFunction(interceptOnly));
+                resp = await readDataClientAsync<SvcResponse>(ipcReader);
+            } catch (Exception ex) {
+                Logger.Error(ex, "Unexpected error");
+                CommunicationError(ex);
+                throw ex;
+            }
+            if (resp?.Code != 0) {
+                Logger.Warn("failed to set intercept only {0}. {1} {2}", interceptOnly, resp?.Message, resp?.Error);
+                throw new ServiceException("Could Not Change Intercept Only", resp, resp?.Error);
+            }
+            return resp;
+        }
+
         async public Task<SvcResponse> NotificationFrequencyPayloadAsync(int frequency) {
             SvcResponse resp = null;
             try {

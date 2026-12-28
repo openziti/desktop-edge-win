@@ -91,6 +91,7 @@ standard `HKLM\SOFTWARE\Policies\...` protection from Windows.
 | `DisableRemoveIdentity` | DWORD | Nonzero turns removing off for identities on a `Networks` controller. |
 | `Networks` (subkey) | String values, any names | One network per value: an enrollment link or a network JWT. |
 | `AllowedCAs` (subkey) | String values, any names | One CA SHA-256 fingerprint per value. Only networks whose CA bundle chains to a listed CA are allowed. |
+| `InterceptOnly` | DWORD | Nonzero stops the device hosting services, 0 lets it host. Absent leaves the user's choice. |
 
 See [Identity policies](#identity-policies) for the behavior.
 
@@ -233,6 +234,32 @@ During the overlap the bundle holds both CAs, and each must be listed or chain t
 $reg = 'HKLM:\SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for Windows\ziti-edge-tunnel'
 New-Item -Path "$reg\AllowedCAs" -Force | Out-Null
 New-ItemProperty -Path "$reg\AllowedCAs" -Name 1 -PropertyType String -Value '5C2E80D57C3BCEEFB4EED15C1ECC900590C39CC92979626F8F1DF13DCA9F6EAA' -Force | Out-Null
+```
+
+### Intercept only
+
+An intercept-only device reaches services but hosts none, whatever its identities may bind. Users turn
+it on and off with **Intercept Only** in Tunnel Config, which the `ziti` service saves. The
+`InterceptOnly` DWORD overrides that choice:
+
+- Nonzero, or a value that is not a DWORD: intercept only is on.
+- `0`: intercept only is off, and the device hosts what its identities may bind.
+- Absent: the user's saved choice applies.
+
+When the value is set, the **Intercept Only** box shows it, is disabled, and has the tooltip "Managed
+by your organization". The service refuses a change from any client, the UI or `ziti-edge-tunnel
+set_intercept_only`, with "Intercept only is set by your organization.", and leaves the user's saved
+choice as it was. Unlike the other identity policies, the service watches this value: writing or
+deleting it switches the mode within seconds, and deleting it brings back the user's choice.
+
+While intercept only is on, the main window shows "Connected (intercept only)" under the connected
+time, and a service an identity may bind shows "BIND (not hosted)".
+
+A service started with `run-intercept` never hosts, so `0` does not make it host.
+
+```powershell
+$reg = 'HKLM:\SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for Windows\ziti-edge-tunnel'
+New-ItemProperty -Path $reg -Name InterceptOnly -PropertyType DWord -Value 1 -Force | Out-Null
 ```
 
 ---
@@ -442,6 +469,7 @@ With a custom OMA-URI, the identity policies are set under
 |-------------------|-------|
 | `ZDEID_DisableAddIdentity` | `<enabled/>` or `<disabled/>` |
 | `ZDEID_DisableRemoveIdentity` | `<enabled/>` or `<disabled/>` |
+| `ZDEID_InterceptOnly` | `<enabled/>` or `<disabled/>` |
 | `ZDEID_Networks` | `<enabled/><data id="Networks_List" value="..."/>` |
 | `ZDEID_AllowedCAs` | `<enabled/><data id="AllowedCAs_List" value="..."/>` |
 

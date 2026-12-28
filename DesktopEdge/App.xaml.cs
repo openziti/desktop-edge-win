@@ -69,6 +69,7 @@ namespace ZitiDesktopEdge {
                 Current.Properties["ManagedSettingsViewModel"] = policyViewModel;
 
                 Current.Properties["IdentityPolicyViewModel"] = new IdentityPolicyViewModel();
+                Current.Properties["InterceptOnlyViewModel"] = new InterceptOnlyViewModel();
 
                 EnrollmentLink = Array.Find(e.Args, EnrollmentLinkReader.IsEnrollmentLink);
 

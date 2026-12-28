@@ -2130,6 +2130,7 @@ namespace ZitiDesktopEdge {
                 } else {
                     Application.Current.Properties["PcapInterface"] = status?.PcapInterface;
                 }
+                MainMenu.InterceptOnly.Update(status);
                 
                 foreach (var id in status.Identities) {
                     updateViewWithIdentity(id);

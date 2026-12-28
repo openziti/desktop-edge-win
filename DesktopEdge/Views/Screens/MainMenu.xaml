@@ -301,6 +301,7 @@
                     <local:MenuEditItem x:Name="ConfigDns" HorizontalAlignment="Stretch" Width="Auto" Label="DNS Server:"></local:MenuEditItem>
                     <local:MenuEditItem x:Name="ConfigPageSize" HorizontalAlignment="Stretch" Width="Auto" Label="Api Page Size (10-500):"></local:MenuEditItem>
                     <local:MenuEditItem x:Name="ConfigDnsEnabled" HorizontalAlignment="Stretch" Width="Auto" Label="Add Dns:" Visibility="Visible"></local:MenuEditItem>
+                    <local:MenuEditItem x:Name="ConfigInterceptOnly" HorizontalAlignment="Stretch" Width="Auto" Label="Intercept Only:"></local:MenuEditItem>
                     <local:MenuEditItem x:Name="ConfigL2Enabled" HorizontalAlignment="Stretch" Width="Auto" Label="L2 Enabled:"></local:MenuEditItem>
                     <local:MenuEditItem x:Name="ConfigUsePcap" HorizontalAlignment="Stretch" Width="Auto" Label="Use Pcap:"></local:MenuEditItem>
                     <local:MenuEditItem x:Name="ConfigPcapInterface" HorizontalAlignment="Stretch" Width="Auto" Label="Pcap Interface:"></local:MenuEditItem>
@@ -395,10 +396,11 @@
                     </TextBox.Resources>
                 </TextBox>
 
-                <CheckBox x:Name="AddDnsNew" Content="Add DNS" IsChecked="True" Margin="10" Visibility="Visible"/>
+                <CheckBox x:Name="AddDnsNew" Content="Add DNS" IsChecked="True" Margin="10,7,10,7" Visibility="Visible"/>
+                <CheckBox x:Name="InterceptOnlyNew" Content="Intercept Only" Margin="10,7,10,7" IsEnabled="{Binding InterceptOnly.IsEditable}" ToolTip="{Binding InterceptOnly.ToolTip}" ToolTipService.ShowOnDisabled="True"/>
 
-                <CheckBox Content="L2 Enabled" IsChecked="{Binding L2Enabled}" Margin="10" Visibility="Visible"/>
-                <CheckBox Content="Use Pcap" IsChecked="{Binding UsePcap}" IsEnabled="{Binding L2Enabled}" Margin="10" Visibility="Visible"/>
+                <CheckBox Content="L2 Enabled" IsChecked="{Binding L2Enabled}" Margin="10,7,10,7" Visibility="Visible"/>
+                <CheckBox Content="Use Pcap" IsChecked="{Binding UsePcap}" IsEnabled="{Binding L2Enabled}" Margin="10,7,10,7" Visibility="Visible"/>
 
                 <Label Content="Pcap Interface" Padding="10,0,0,0" FontWeight="Bold" FontSize="14" FontFamily="pack://application:,,,/Assets/Fonts/#Open Sans" Foreground="Black"></Label>
                 <ComboBox ItemsSource="{Binding PcapInterfaces}" SelectedItem="{Binding SelectedPcapInterface}" IsEnabled="{Binding IsPcapDropdownEnabled}" Padding="10" Margin="10,10,10,10" FontSize="14" Height="40" FontFamily="pack://application:,,,/Assets/Fonts/#Open Sans" Foreground="Black" BorderBrush="#FFACACAC" Style="{DynamicResource ComboStyle}"/>

@@ -451,6 +451,8 @@ namespace ZitiDesktopEdge.DataStructures {
         public int ApiPageSize { get; set; }
         public bool L2Enabled { get; set; }
         public string PcapInterface { get; set; }
+        public bool InterceptOnly { get; set; }
+        public bool InterceptOnlyLockedByPolicy { get; set; }
 
 #if DEBUG
         public void Dump(System.IO.TextWriter writer) {
@@ -679,6 +681,20 @@ namespace ZitiDesktopEdge.DataStructures {
             };
         }
         public InterfaceConfigPayload Data { get; set; }
+    }
+
+    public class SetInterceptOnlyPayload {
+        public bool InterceptOnly { get; set; }
+    }
+
+    public class SetInterceptOnlyFunction : ServiceFunction {
+        public SetInterceptOnlyFunction(bool interceptOnly) {
+            this.Command = "SetInterceptOnly";
+            this.Data = new SetInterceptOnlyPayload() {
+                InterceptOnly = interceptOnly,
+            };
+        }
+        public SetInterceptOnlyPayload Data { get; set; }
     }
 
     public class NotificationFrequencyPayload {

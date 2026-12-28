@@ -116,6 +116,21 @@ restarts after the policy changes.
 Registry key: HKLM\SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for Windows\ziti-edge-tunnel\AllowedCAs (one REG_SZ value per CA)
       </string>
 
+      <string id="ZDEID_InterceptOnly">Intercept only</string>
+      <string id="ZDEID_InterceptOnly_Help">
+Stops this device hosting services, whatever its identities may bind. Users still reach
+services through it.
+
+When this policy is Enabled, the Ziti Desktop Edge service runs intercept only. When it is
+Disabled, the service hosts the services its identities may bind. Either way the "Intercept
+Only" box in Tunnel Config shows the setting, cannot be changed, and the service refuses a
+change with "Intercept only is set by your organization." A change to this policy applies
+within seconds, with no restart.
+
+When this policy is Not Configured, the user's own choice in Tunnel Config applies.
+
+Registry value: HKLM\SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for Windows\ziti-edge-tunnel\InterceptOnly (REG_DWORD, nonzero or a value of another type turns intercept only on, 0 turns it off)
+      </string>
     </stringTable>
 
     <presentationTable>

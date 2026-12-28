@@ -68,6 +68,8 @@ namespace ZitiDesktopEdge {
         public event ShowMFAEvent OnShowMFA;
         public event CommonDelegates.ShowBlurb ShowBlurb;
 
+        public InterceptOnlyViewModel InterceptOnly => (InterceptOnlyViewModel)Application.Current.Properties["InterceptOnlyViewModel"];
+
         private System.Windows.Forms.Timer _timer;
         private ScrollViewer _scroller;
         private ZitiService _info;
@@ -293,7 +295,7 @@ namespace ZitiDesktopEdge {
             DetailPorts.Text = info.PortString;
             string permissions = "";
             if (info.HasBind) {
-                permissions += "Bind";
+                permissions += InterceptOnly.BindString;
                 if (info.HasDial) {
                     permissions += ", Dial";
                 }
