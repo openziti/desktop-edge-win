@@ -34,6 +34,35 @@ namespace ZitiDesktopEdge.ViewModels {
 
         public Visibility Visibility => _isOpen ? Visibility.Visible : Visibility.Collapsed;
 
+        private bool _isAddIdentityDisabled;
+
+        public bool IsAddIdentityDisabled {
+            get { return _isAddIdentityDisabled; }
+            set {
+                _isAddIdentityDisabled = value;
+                OnPropertyChanged(nameof(AddIdentityWaysVisibility));
+                OnPropertyChanged(nameof(AddingManagedVisibility));
+            }
+        }
+
+        public Visibility AddIdentityWaysVisibility {
+            get {
+                if (_isAddIdentityDisabled) {
+                    return Visibility.Collapsed;
+                }
+                return Visibility.Visible;
+            }
+        }
+
+        public Visibility AddingManagedVisibility {
+            get {
+                if (_isAddIdentityDisabled) {
+                    return Visibility.Visible;
+                }
+                return Visibility.Collapsed;
+            }
+        }
+
         /// <summary>
         /// Show only when the ziti service is connected AND there are zero identities, unless
         /// the user has explicitly dismissed it for this session. While the service is

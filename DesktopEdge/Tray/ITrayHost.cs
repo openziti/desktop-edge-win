@@ -47,5 +47,9 @@ namespace ZitiDesktopEdge.Tray {
 
         /// <summary>Start a feedback log capture (zitiDump + CaptureLogs).</summary>
         void StartFeedbackCapture();
+
+        void RefreshIdentityPolicy();
+
+        bool IsAddIdentityDisabled { get; }
     }
 }

@@ -38,13 +38,14 @@ user sees a "Managed by your organization" banner in the ZDEW UI. See
 
 ## Registry layout
 
-Policy lives under two subkeys of `HKLM\SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge
+Policy lives under three subkeys of `HKLM\SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge
 for Windows\`:
 
 | Subkey | Consumer | Purpose |
 |---|---|---|
 | `ziti-monitor-service` | `ziti-monitor` service | Update/install behavior |
 | `ui` | ZDEW UI | UI-only settings (e.g. default ext-auth provider) |
+| `ziti-edge-tunnel` | `ziti` service and ZDEW UI | Identity policies: networks to join, add and remove locks |
 
 The parent path (`HKLM\SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for Windows`) is
 the Windows standard managed-policy hive. Admins don't need to create it manually; ADMX
@@ -82,6 +83,16 @@ standard `HKLM\SOFTWARE\Policies\...` protection from Windows.
 |---|---|---|
 | `DefaultExtAuthProvider` | String | Pins the default external authentication provider in the identity enrollment screen. User cannot change it. |
 
+### `ziti-edge-tunnel` subkey
+
+| Value name | Type | Effect |
+|---|---|---|
+| `DisableAddIdentity` | DWORD | Nonzero turns adding identities off, except for the networks under `Networks`. |
+| `DisableRemoveIdentity` | DWORD | Nonzero turns removing off for identities on a `Networks` controller. |
+| `Networks` (subkey) | String values, any names | One network per value: an enrollment link or a network JWT. |
+
+See [Identity policies](#identity-policies) for the behavior.
+
 ### Value type notes
 
 - **DWORD** — 32-bit integer. In `reg.exe`: `/t REG_DWORD`. In PowerShell:
@@ -90,6 +101,78 @@ standard `HKLM\SOFTWARE\Policies\...` protection from Windows.
   `-PropertyType String`.
 - Writing the wrong type is silently ignored (the service stays on its default). ADMX
   templates enforce correct types automatically.
+
+---
+
+## Identity policies
+
+The identity policies live under `HKLM\SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for
+Windows\ziti-edge-tunnel`, in the GPO editor under **NetFoundry → Ziti Desktop Edge for Windows →
+Identities**. They match the managed app configuration of Ziti Desktop Edge for macOS (`networks`,
+`disableAddIdentity`, `disableRemoveIdentity`).
+
+Both the `ziti` service and the UI read the key, every time they need it: the service on each add,
+enroll, load or remove command, the UI each time its window is activated and before each add, enroll
+or forget. A change applies to the next action with no restart.
+
+### Networks
+
+Each String value under the `Networks` subkey is one network, whatever its name (the ADMX list names
+them `1`, `2`, ...). A value is either:
+
+- an enrollment link, `ziti://enroll?controller=<https URL>[&provider=<name>][&type=cert|token]`, the
+  same link a user can open from a browser. A blank `provider` or `type` counts as not set, or
+- a network JWT, as the controller serves it from `/edge/client/v1/network-jwts` or
+  `ziti edge list network-jwts`. A one-time enrollment token is invalid here, since one policy is
+  shared by many devices.
+
+A controller matches when its host (case ignored) and port (443 when not given) are equal. A network
+JWT's controller is its `iss` claim. An identity is on a configured network when any controller URL
+in its config file matches.
+
+Each network with no identity yet shows a row at the top of the identity list with the controller's
+host, its URL and a **PENDING** toggle. Nothing enrolls until the user clicks the row: a link entry
+runs the same flow as opening the link, with its provider and type. A network JWT entry runs that
+flow for the JWT's controller, and the user picks the provider and type. A pending row works while
+adding identities is turned off. Opening a link or JWT for a configured network that already has an
+identity opens that identity and adds nothing.
+
+An invalid value (neither a link nor a network JWT, a one-time token, or not a String) is skipped and
+logged at WARN with its value name. The other values still apply. When two values name the same
+controller, the first by value name (sorted without case) wins.
+
+### Locks
+
+- `DisableAddIdentity` nonzero: the **ADD** button is grayed with the tooltip "Adding identities is
+  managed by your organization." A link or JWT for any network not under `Networks` is refused with
+  that message. The `ziti` service refuses the add, enroll and load commands for such a controller too,
+  so adding without the UI fails the same way, logged at INFO with the controller.
+- `DisableRemoveIdentity` nonzero: for an identity on a configured network, **Forget This Identity** is
+  replaced by "Managed by your organization", and the `ziti` service refuses to remove it with
+  "Removing this identity is turned off by your organization.", logged at INFO with the identifier.
+  Identities on other networks can still be forgotten.
+
+Unlike the update settings, a `DisableAddIdentity` or `DisableRemoveIdentity` value of the wrong type
+counts as on, so a mistake in the policy does not lift a lock. A policy key that exists but cannot be
+read also keeps both locks on.
+
+Deleting the key lifts both locks. Every identity stays enrolled, including the ones added for
+`Networks`.
+
+### What the locks do not do
+
+- A user can still turn an identity off, or disconnect the tunnel.
+- `DisableRemoveIdentity` covers only identities on a `Networks` controller.
+- An identity is never enrolled or removed by the policy itself: PENDING rows wait for the user's click, and
+  removing a network from `Networks` leaves its identity in place.
+
+```powershell
+$reg = 'HKLM:\SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for Windows\ziti-edge-tunnel'
+New-Item -Path "$reg\Networks" -Force | Out-Null
+New-ItemProperty -Path $reg -Name DisableAddIdentity    -PropertyType DWord -Value 1 -Force | Out-Null
+New-ItemProperty -Path $reg -Name DisableRemoveIdentity -PropertyType DWord -Value 1 -Force | Out-Null
+New-ItemProperty -Path "$reg\Networks" -Name 1 -PropertyType String -Value 'ziti://enroll?controller=https://ctrl.example.com' -Force | Out-Null
+```
 
 ---
 
@@ -290,6 +373,25 @@ Intune can ingest the same ADMX files:
    **Import ADMX** under **Settings Catalog** if available.
 3. Once ingested, the NetFoundry settings appear in the Settings Catalog
    picker. Create a policy and assign it to device groups.
+
+With a custom OMA-URI, the identity policies are set under
+`./Device/Vendor/MSFT/Policy/Config/NetFoundry~Policy~CAT_ZitiDesktopEdgeIdentities/`, data type String:
+
+| OMA-URI ends with | Value |
+|-------------------|-------|
+| `ZDEID_DisableAddIdentity` | `<enabled/>` or `<disabled/>` |
+| `ZDEID_DisableRemoveIdentity` | `<enabled/>` or `<disabled/>` |
+| `ZDEID_Networks` | `<enabled/><data id="Networks_List" value="..."/>` |
+
+The `value` of a list is pairs: a name, then the network, each separated by `&#xF000;`. The name
+becomes the registry value name. An odd number of entries fails with error 500. Write a `&` in a link as `&amp;`.
+For example:
+
+```xml
+<enabled/><data id="Networks_List" value="company&#xF000;ziti://enroll?controller=https://ctrl.example.com&amp;type=cert&#xF000;partner&#xF000;ziti://enroll?controller=https://partner.example.com"/>
+```
+
+Each assignment replaces the whole list. Removing the assignment deletes the policy's values.
 
 ### 3. Mobile Device Management (generic MDM)
 

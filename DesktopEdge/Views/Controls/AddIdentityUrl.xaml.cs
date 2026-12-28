@@ -148,15 +148,28 @@ namespace ZitiDesktopEdge {
         }
 
         public async void PrepareForLink(EnrollmentLink link) {
+            if (await LoadLink(link)) {
+                JoinNetworkUrl(null, null);
+            }
+        }
+
+        public async void PrepareForConfirmedLink(EnrollmentLink link) {
+            if (await LoadLink(link)) {
+                AddIdentityViewModel.LinkConfirmed = true;
+                JoinNetworkUrl(null, null);
+            }
+        }
+
+        private async Task<bool> LoadLink(EnrollmentLink link) {
             ControllerURL.Text = link.Controller.AbsoluteUri;
             if (!IsUrlSyntacticallyValid()) {
                 this.OnClose?.Invoke(false, this);
                 await ((MainWindow)Application.Current.MainWindow).ShowBlurbAsync("Invalid or unreachable host name", "");
-                return;
+                return false;
             }
             AddIdentityViewModel.Reset();
             AddIdentityViewModel.Link = link;
-            JoinNetworkUrl(null, null);
+            return true;
         }
 
         private static string TryReadHttpsUrlFromClipboard() {

@@ -68,6 +68,8 @@ namespace ZitiDesktopEdge {
                 policyViewModel.ApplyState(policyState);
                 Current.Properties["ManagedSettingsViewModel"] = policyViewModel;
 
+                Current.Properties["IdentityPolicyViewModel"] = new IdentityPolicyViewModel();
+
                 EnrollmentLink = Array.Find(e.Args, EnrollmentLinkReader.IsEnrollmentLink);
 
                 const string appName = "Ziti Desktop Edge";

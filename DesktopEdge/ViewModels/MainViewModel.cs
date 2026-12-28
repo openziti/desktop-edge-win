@@ -71,7 +71,18 @@ namespace ZitiDesktopEdge {
             }
         }
 
-        public Visibility ColumnHeaderVisibility => _isConnected && _identityCount > 0 ? Visibility.Visible : Visibility.Collapsed;
+        private int _pendingNetworkCount;
+        public int PendingNetworkCount {
+            get { return _pendingNetworkCount; }
+            set {
+                _pendingNetworkCount = value;
+                OnPropertyChanged(nameof(PendingNetworkCount));
+                OnPropertyChanged(nameof(ColumnHeaderVisibility));
+            }
+        }
+
+        public Visibility ColumnHeaderVisibility => _isConnected && _identityCount + _pendingNetworkCount > 0
+            ? Visibility.Visible : Visibility.Collapsed;
 
         public Visibility NameArrowVisibility => SortOption == "Name" ? Visibility.Visible : Visibility.Collapsed;
         public Visibility StatusArrowVisibility => SortOption == "Status" ? Visibility.Visible : Visibility.Collapsed;

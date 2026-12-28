@@ -16,6 +16,7 @@
 
 using System;
 using System.Collections.Specialized;
+using System.Linq;
 using System.Web;
 using NLog;
 using ZitiDesktopEdge.Models;
@@ -61,14 +62,16 @@ namespace Ziti.Desktop.Edge.Utils {
             return new EnrollmentLink { Controller = controller, Provider = provider, EnrollTo = enrollTo };
         }
 
+        // A value that is empty or only whitespace counts as not given, because MDM and group policy forms save a field
+        // left empty.
         private static bool TryGetOptional(NameValueCollection query, string name, out string value) {
-            string[] values = query.GetValues(name);
-            if (values == null) {
+            string[] values = (query.GetValues(name) ?? new string[0]).Where(given => !string.IsNullOrWhiteSpace(given)).ToArray();
+            if (values.Length == 0) {
                 value = null;
                 return true;
             }
-            if (values.Length != 1 || values[0] == "") {
-                Logger.Warn("enrollment link {name} must be given once and not empty", name);
+            if (values.Length != 1) {
+                Logger.Warn("enrollment link {name} must be given at most once", name);
                 value = null;
                 return false;
             }

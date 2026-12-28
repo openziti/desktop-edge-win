@@ -72,6 +72,39 @@ namespace ZitiDesktopEdge {
             }
         }
 
+        // a policy network with no identity yet: the row shows it in place of an identity and every click enrolls
+        public static readonly DependencyProperty PendingNetworkProperty = DependencyProperty.Register(
+            nameof(PendingNetwork), typeof(PolicyNetwork), typeof(IdentityItem),
+            new PropertyMetadata(null, PendingNetworkChanged));
+
+        public PolicyNetwork PendingNetwork {
+            get { return (PolicyNetwork)GetValue(PendingNetworkProperty); }
+            set { SetValue(PendingNetworkProperty, value); }
+        }
+
+        public event MouseButtonEventHandler EnrollRequested;
+
+        private static void PendingNetworkChanged(DependencyObject item, DependencyPropertyChangedEventArgs e) {
+            ((IdentityItem)item).ShowPendingNetwork((PolicyNetwork)e.NewValue);
+        }
+
+        private void ShowPendingNetwork(PolicyNetwork network) {
+            ToggleSwitch.Enabled = false;
+            ToggleStatus.Content = "PENDING";
+            IdName.Text = network.Controller.Host;
+            IdUrl.Text = network.Controller.GetLeftPart(UriPartial.Authority);
+            ServiceCountArea.Visibility = Visibility.Collapsed;
+            ServiceCountAreaLabel.Content = "";
+        }
+
+        private bool EnrollIfPending(MouseButtonEventArgs e) {
+            if (PendingNetwork == null) {
+                return false;
+            }
+            EnrollRequested?.Invoke(this, e);
+            return true;
+        }
+
         /// <summary>
         /// Object constructor, setup the events for the control
         /// </summary>
@@ -368,6 +401,9 @@ namespace ZitiDesktopEdge {
 
         private void OpenDetails(object sender, System.Windows.Input.MouseButtonEventArgs e) {
             if (e.ChangedButton != System.Windows.Input.MouseButton.Right) {
+                if (EnrollIfPending(e)) {
+                    return;
+                }
                 IdentityDetails deets = ((MainWindow)Application.Current.MainWindow).IdentityMenu;
                 deets.SelectedIdentity = this;
                 deets.Identity = this.Identity;
@@ -381,10 +417,16 @@ namespace ZitiDesktopEdge {
         }
 
         private void ToggledSwitch(object sender, System.Windows.Input.MouseButtonEventArgs e) {
+            if (EnrollIfPending(e)) {
+                return;
+            }
             ToggleSwitch.Toggle();
         }
 
         private void DoMFAOrOpen(object sender, System.Windows.Input.MouseButtonEventArgs e) {
+            if (EnrollIfPending(e)) {
+                return;
+            }
             if (MfaRequired.Visibility == Visibility.Visible ||
                 TimerCountdown.Visibility == Visibility.Visible ||
                 PostureTimedOut.Visibility == Visibility.Visible) {

@@ -3,8 +3,10 @@
   Administrative Template for Ziti Desktop Edge UI
   NetFoundry Inc. — https://netfoundry.io
 
-  Registry root:
+  Registry roots:
     HKLM\SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for Windows\ui
+    HKLM\SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for Windows\ziti-edge-tunnel
+      (identity policies, enforced by ziti-edge-tunnel as well as the UI)
 
   Deploy by copying this file (and the en-US\*.adml companion) to:
     %SystemRoot%\PolicyDefinitions\              (local machine)
@@ -44,6 +46,10 @@
               displayName="$(string.CAT_ZitiDesktopEdgeUI)">
       <parentCategory ref="ZitiMonitorService:CAT_ZitiDesktopEdge"/>
     </category>
+    <category name="CAT_ZitiDesktopEdgeIdentities"
+              displayName="$(string.CAT_ZitiDesktopEdgeIdentities)">
+      <parentCategory ref="ZitiMonitorService:CAT_ZitiDesktopEdge"/>
+    </category>
   </categories>
 
   <policies>
@@ -62,6 +68,43 @@
       <supportedOn ref="SUPPORTED_ZitiDesktopEdgeUI"/>
       <elements>
         <text id="DefaultExtAuthProvider_Text" valueName="DefaultExtAuthProvider" required="true"/>
+      </elements>
+    </policy>
+
+    <policy name="ZDEID_DisableAddIdentity"
+            class="Machine"
+            displayName="$(string.ZDEID_DisableAddIdentity)"
+            explainText="$(string.ZDEID_DisableAddIdentity_Help)"
+            key="SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for Windows\ziti-edge-tunnel"
+            valueName="DisableAddIdentity">
+      <parentCategory ref="CAT_ZitiDesktopEdgeIdentities"/>
+      <supportedOn ref="SUPPORTED_ZitiDesktopEdgeUI"/>
+      <enabledValue><decimal value="1"/></enabledValue>
+      <disabledValue><decimal value="0"/></disabledValue>
+    </policy>
+
+    <policy name="ZDEID_DisableRemoveIdentity"
+            class="Machine"
+            displayName="$(string.ZDEID_DisableRemoveIdentity)"
+            explainText="$(string.ZDEID_DisableRemoveIdentity_Help)"
+            key="SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for Windows\ziti-edge-tunnel"
+            valueName="DisableRemoveIdentity">
+      <parentCategory ref="CAT_ZitiDesktopEdgeIdentities"/>
+      <supportedOn ref="SUPPORTED_ZitiDesktopEdgeUI"/>
+      <enabledValue><decimal value="1"/></enabledValue>
+      <disabledValue><decimal value="0"/></disabledValue>
+    </policy>
+
+    <policy name="ZDEID_Networks"
+            class="Machine"
+            displayName="$(string.ZDEID_Networks)"
+            explainText="$(string.ZDEID_Networks_Help)"
+            presentation="$(presentation.ZDEID_Networks)"
+            key="SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for Windows\ziti-edge-tunnel">
+      <parentCategory ref="CAT_ZitiDesktopEdgeIdentities"/>
+      <supportedOn ref="SUPPORTED_ZitiDesktopEdgeUI"/>
+      <elements>
+        <list id="Networks_List" key="SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for Windows\ziti-edge-tunnel\Networks" valuePrefix=""/>
       </elements>
     </policy>
 

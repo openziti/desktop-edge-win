@@ -261,6 +261,7 @@ namespace ZitiDesktopEdge.ServiceClient {
                 return;
             }
 
+            SvcResponse removeResponse = null;
             try {
                 IdentifierFunction removeFunction = new IdentifierFunction() {
                     Command = "RemoveIdentity",
@@ -268,7 +269,7 @@ namespace ZitiDesktopEdge.ServiceClient {
                 };
                 Logger.Info("Removing Identity with identifier {0}", identifier);
                 await sendDataClientAsync(removeFunction);
-                var r = await readDataClientAsync<SvcResponse>(ipcReader);
+                removeResponse = await readDataClientAsync<SvcResponse>(ipcReader);
             } catch (Exception ioe) {
                 //almost certainly a problem with the pipe - recreate the pipe...
                 //setupPipe();
@@ -276,7 +277,10 @@ namespace ZitiDesktopEdge.ServiceClient {
                 Logger.Error(ioe, "Unexpected error");
                 CommunicationError(ioe);
             }
-            return;
+            if (removeResponse != null && removeResponse.Code != 0) {
+                Logger.Warn("failed to remove identity {0}. {1} {2}", identifier, removeResponse.Message, removeResponse.Error);
+                throw new ServiceException("Failed to remove identity", removeResponse, removeResponse.Error);
+            }
         }
 
         async public Task SetLogLevelAsync(string level) {

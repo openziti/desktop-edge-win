@@ -142,11 +142,14 @@
     <Compile Include="Models\EnrollmentLink.cs" />
     <Compile Include="Models\MessageCount.cs" />
     <Compile Include="Models\MFA.cs" />
+    <Compile Include="Models\IdentityPolicy.cs" />
     <Compile Include="Models\ManagedSettingsState.cs" />
     <Compile Include="Models\ViewState.cs" />
     <Compile Include="Utils\EnrollmentLinkReader.cs" />
     <Compile Include="Utils\HttpsUrl.cs" />
+    <Compile Include="Utils\IdentityPolicyReader.cs" />
     <Compile Include="Utils\ManagedSettingsReader.cs" />
+    <Compile Include="ViewModels\IdentityPolicyViewModel.cs" />
     <Compile Include="ViewModels\ManagedSettingsViewModel.cs" />
     <Compile Include="ViewModels\AddIdentityViewModel.cs" />
     <Compile Include="ViewModels\MainViewModel.cs" />

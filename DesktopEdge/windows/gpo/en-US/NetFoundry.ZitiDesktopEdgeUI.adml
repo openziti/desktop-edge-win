@@ -24,6 +24,7 @@
 
       <!-- Category names -->
       <string id="CAT_ZitiDesktopEdgeUI">UI</string>
+      <string id="CAT_ZitiDesktopEdgeIdentities">Identities</string>
 
       <!-- ZDEUI_DefaultExtAuthProvider -->
       <string id="ZDEUI_DefaultExtAuthProvider">Configure Default External Authentication Provider</string>
@@ -45,6 +46,58 @@ for a given identity, the policy has no effect on that identity.
 Registry value: HKLM\SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for Windows\ui\DefaultExtAuthProvider (REG_SZ)
       </string>
 
+      <string id="ZDEID_DisableAddIdentity">Turn off adding identities</string>
+      <string id="ZDEID_DisableAddIdentity_Help">
+Stops users adding identities, except for the networks listed in "Networks to join".
+
+When this policy is Enabled, the ADD button in Ziti Desktop Edge is grayed out, and an
+enrollment link or JWT for any other network is refused with "Adding identities is
+managed by your organization." The Ziti Desktop Edge service enforces this as well,
+so adding an identity without the UI is refused too.
+
+When this policy is Disabled or Not Configured, users can add identities as normal.
+
+The policy applies to the next add with no restart. It does not remove identities that
+are already enrolled.
+
+Registry value: HKLM\SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for Windows\ziti-edge-tunnel\DisableAddIdentity (REG_DWORD, nonzero turns adding off)
+      </string>
+
+      <string id="ZDEID_DisableRemoveIdentity">Turn off removing identities on managed networks</string>
+      <string id="ZDEID_DisableRemoveIdentity_Help">
+Stops users forgetting an identity enrolled on one of the networks listed in "Networks to
+join".
+
+When this policy is Enabled, "Forget This Identity" is replaced by "Managed by your
+organization" for those identities, and the Ziti Desktop Edge service refuses to remove
+them with "Removing this identity is turned off by your organization." Identities on
+other networks can still be forgotten.
+
+This policy does not stop a user turning an identity off or disconnecting the tunnel.
+
+Registry value: HKLM\SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for Windows\ziti-edge-tunnel\DisableRemoveIdentity (REG_DWORD, nonzero turns removing off)
+      </string>
+
+      <string id="ZDEID_Networks">Networks to join</string>
+      <string id="ZDEID_Networks_Help">
+Lists the networks this device should join. Each entry is one network, either:
+
+  - an enrollment link: ziti://enroll?controller=https://ctrl.example.com[&amp;provider=name][&amp;type=cert|token]
+  - a network JWT from the controller (one-time enrollment tokens are not accepted)
+
+A blank provider or type counts as not set, as it does in a link.
+
+Each listed network with no identity yet shows a PENDING row at the top of the identity
+list. Nothing enrolls until the user clicks the row, and this works while adding
+identities is turned off.
+
+A network matches an identity when the controller host (case ignored) and port (443 when
+not given) are equal. An invalid entry is skipped and logged. When two entries name the
+same controller, the first by value name wins.
+
+Registry key: HKLM\SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for Windows\ziti-edge-tunnel\Networks (one REG_SZ value per network)
+      </string>
+
     </stringTable>
 
     <presentationTable>
@@ -53,6 +106,10 @@ Registry value: HKLM\SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for Windows\
         <textBox refId="DefaultExtAuthProvider_Text">
           <label>Provider name (must match exactly):</label>
         </textBox>
+      </presentation>
+
+      <presentation id="ZDEID_Networks">
+        <listBox refId="Networks_List">Networks (enrollment links or network JWTs):</listBox>
       </presentation>
 
     </presentationTable>

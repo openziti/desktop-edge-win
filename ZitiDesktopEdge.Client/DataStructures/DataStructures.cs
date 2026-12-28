@@ -304,6 +304,7 @@ namespace ZitiDesktopEdge.DataStructures {
 
     public class Config {
         public string ztAPI { get; set; }
+        public List<string> ztAPIs { get; set; }
         public Id id { get; set; }
         public object configTypes { get; set; }
     }

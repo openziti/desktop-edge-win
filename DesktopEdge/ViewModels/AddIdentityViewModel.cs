@@ -97,6 +97,9 @@ namespace ZitiDesktopEdge {
 
         public Visibility EnrollModeRadiosVisibility => ShowEnrollModeRadios ? Visibility.Visible : Visibility.Collapsed;
 
+        /// <summary>Set when the user already chose this link, so the dialog opens only for a choice the link leaves open.</summary>
+        public bool LinkConfirmed { get; set; }
+
         public EnrollmentLink Link {
             get { return _link; }
             set {
@@ -120,7 +123,7 @@ namespace ZitiDesktopEdge {
             }
         }
 
-        public bool ShowEnrollmentChoices => ShowSignerPicker || ShowEnrollModeRadios || _link != null;
+        public bool ShowEnrollmentChoices => ShowSignerPicker || ShowEnrollModeRadios || (_link != null && !LinkConfirmed);
 
         public void LoadSigners(string signersResponseBody) {
             Signers.Clear();
@@ -173,6 +176,7 @@ namespace ZitiDesktopEdge {
             EnrollMode = null;
             ShowSignerPicker = false;
             Link = null;
+            LinkConfirmed = false;
             ControllerBaseUrl = null;
             IdentityFilename = null;
         }

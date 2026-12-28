@@ -26,6 +26,7 @@ using System.Windows.Threading;
 using NLog;
 using ZitiDesktopEdge.Models;
 using ZitiDesktopEdge.ServiceClient;
+using ZitiDesktopEdge.ViewModels;
 using Ziti.Desktop.Edge.Models;
 
 namespace ZitiDesktopEdge.Tray {
@@ -51,6 +52,8 @@ namespace ZitiDesktopEdge.Tray {
         private readonly Dispatcher dispatcher;
 
         private readonly System.Windows.Forms.ContextMenuStrip menu;
+        private System.Windows.Forms.ToolStripMenuItem trayAddByJwtItem;
+        private System.Windows.Forms.ToolStripMenuItem trayAddByUrlItem;
         private System.Windows.Forms.ToolStripMenuItem trayLogLevelItem;
         private System.Windows.Forms.ToolStripMenuItem trayCheckUpdatesItem;
         private System.Windows.Forms.ToolStripMenuItem trayUpdateNowItem;
@@ -116,17 +119,17 @@ namespace ZitiDesktopEdge.Tray {
             };
             menu.Items.Add(trayTunnelerSubmenu);
 
-            var addByJwt = new System.Windows.Forms.ToolStripMenuItem("Add Identity by &JWT...") {
+            trayAddByJwtItem = new System.Windows.Forms.ToolStripMenuItem("Add Identity by &JWT...") {
                 Tag = IpcGatedTag
             };
-            addByJwt.Click += (s, e) => { host.BringWindowForward(); host.ShowAddIdentityByJwt(); };
-            menu.Items.Add(addByJwt);
+            trayAddByJwtItem.Click += (s, e) => { host.BringWindowForward(); host.ShowAddIdentityByJwt(); };
+            menu.Items.Add(trayAddByJwtItem);
 
-            var addByUrl = new System.Windows.Forms.ToolStripMenuItem("Add Identity by &URL...") {
+            trayAddByUrlItem = new System.Windows.Forms.ToolStripMenuItem("Add Identity by &URL...") {
                 Tag = IpcGatedTag
             };
-            addByUrl.Click += (s, e) => { host.BringWindowForward(); host.ShowAddIdentityByUrl(); };
-            menu.Items.Add(addByUrl);
+            trayAddByUrlItem.Click += (s, e) => { host.BringWindowForward(); host.ShowAddIdentityByUrl(); };
+            menu.Items.Add(trayAddByUrlItem);
 
             menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
 
@@ -209,8 +212,10 @@ namespace ZitiDesktopEdge.Tray {
             // every interactive item if a feedback capture is currently in flight (the
             // RPC channel is single-threaded; clicking anything else would either short-
             // circuit with "Feedback in progress" or block on the rpc lock for up to 30 min).
+            menu.ShowItemToolTips = true;
             menu.Opening += (s, e) => {
                 ApplyFeedbackGate();
+                ApplyAddIdentityPolicy();
                 _ = RebuildTunnelersAsync();
             };
 
@@ -511,6 +516,20 @@ namespace ZitiDesktopEdge.Tray {
             // Help submenu, Open log folder, Show Welcome, Open ZDEW, external URL links --
             // stays available. Recurses into submenus so deeply-nested items get gated too.
             ToggleIpcGatedItems(menu.Items, enabled);
+        }
+
+        // runs after ApplyFeedbackGate, which enables the add items again
+        private void ApplyAddIdentityPolicy() {
+            host.RefreshIdentityPolicy();
+            if (!host.IsAddIdentityDisabled) {
+                trayAddByJwtItem.ToolTipText = null;
+                trayAddByUrlItem.ToolTipText = null;
+                return;
+            }
+            trayAddByJwtItem.Enabled = false;
+            trayAddByJwtItem.ToolTipText = IdentityPolicyViewModel.AddIdentityDisabledMessage;
+            trayAddByUrlItem.Enabled = false;
+            trayAddByUrlItem.ToolTipText = IdentityPolicyViewModel.AddIdentityDisabledMessage;
         }
 
         private static void ToggleIpcGatedItems(System.Windows.Forms.ToolStripItemCollection items, bool enabled) {

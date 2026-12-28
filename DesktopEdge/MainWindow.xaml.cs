@@ -43,11 +43,10 @@ using Microsoft.Win32;
 
 using Ziti.Desktop.Edge.Models;
 using Ziti.Desktop.Edge;
-using System.Text;
-using Newtonsoft.Json;
 using System.ComponentModel;
 using static ZitiDesktopEdge.CommonDelegates;
 using Ziti.Desktop.Edge.Utils;
+using ZitiDesktopEdge.ViewModels;
 
 namespace ZitiDesktopEdge {
 
@@ -69,6 +68,7 @@ namespace ZitiDesktopEdge {
         private int _top = 30;
         public int NotificationsShownCount = 0;
         private double _maxHeight = 805d;
+        private int _idListRowCount;
         public string CurrentIcon = "white";
         private string[] suffixes = { "Bps", "kBps", "mBps", "gBps", "tBps", "pBps" };
         private string _blurbUrl = "";
@@ -294,6 +294,11 @@ namespace ZitiDesktopEdge {
         }
 
         private void ShowJoinByUrl() {
+            RefreshIdentityPolicy();
+            if (identityPolicyViewModel.IsAddIdentityDisabled) {
+                ShowAddIdentityRefused();
+                return;
+            }
             AnimateDialogIn(AddIdentityByURL);
             ShowModal();
             AddIdentityByURL.PrepareForEntry();
@@ -307,6 +312,10 @@ namespace ZitiDesktopEdge {
             EnrollmentLink link = EnrollmentLinkReader.GetEnrollmentLink(text);
             if (link == null) {
                 ShowError("Unable to add identity", "The link is not a valid enrollment link");
+                return;
+            }
+            RefreshIdentityPolicy();
+            if (OpenIdentityAlreadyOnPolicyNetwork(link.Controller) || RefuseAddIfNotPolicyNetwork(link.Controller)) {
                 return;
             }
             logger.Info("opening enrollment link for controller {controller}, provider {provider}, type {type}", link.Controller, link.Provider, link.EnrollTo);
@@ -444,6 +453,8 @@ namespace ZitiDesktopEdge {
         private ZitiDesktopEdge.Tray.TrayMenuController tray;
         private System.ComponentModel.IContainer components;
         private MainViewModel props = null;
+        private IdentityPolicyViewModel identityPolicyViewModel;
+        private bool addIdentityLockShown;
         public MainWindow() {
             InitializeComponent();
 
@@ -487,6 +498,10 @@ namespace ZitiDesktopEdge {
             logger.Info("    - using file: {0}", byFile);
             logger.Info("    -       file: {0}", nlogFile);
             logger.Info("========================================================================");
+
+            Application.Current.Properties.Add("Identities", new List<ZitiIdentity>());
+            identityPolicyViewModel = (IdentityPolicyViewModel)Application.Current.Properties["IdentityPolicyViewModel"];
+            RefreshIdentityPolicy();
 
             App.Current.MainWindow.WindowState = WindowState.Normal;
             App.Current.MainWindow.Deactivated += MainWindow_Deactivated;
@@ -777,6 +792,8 @@ namespace ZitiDesktopEdge {
             ShowJoinByUrl();
         }
 
+        public bool IsAddIdentityDisabled => identityPolicyViewModel.IsAddIdentityDisabled;
+
         /// <summary>
         /// Reopen the welcome screen, even if the user closed it earlier this session.
         /// </summary>
@@ -888,6 +905,7 @@ namespace ZitiDesktopEdge {
             this.Visibility = Visibility.Visible;
             this.Opacity = 1;
             _notificationThrottle.Suppress = true;
+            RefreshIdentityPolicy();
         }
 
         private void MainWindow_Deactivated(object sender, EventArgs e) {
@@ -921,22 +939,142 @@ namespace ZitiDesktopEdge {
         }
 
         private void UpdateServiceView() {
+            ShowAddIdAreaButtonForServiceState();
             if (_isServiceInError) {
-                AddIdAreaButton.Opacity = 0.1;
-                AddIdAreaButton.IsEnabled = false;
                 AddIdButton.Opacity = 0.1;
                 AddIdButton.IsEnabled = false;
                 ConnectButton.Opacity = 0.1;
                 StatArea.Opacity = 0.1;
             } else {
-                AddIdAreaButton.Opacity = 1.0;
-                AddIdAreaButton.IsEnabled = true;
                 AddIdButton.Opacity = 1.0;
                 AddIdButton.IsEnabled = true;
                 StatArea.Opacity = 1.0;
                 ConnectButton.Opacity = 1.0;
             }
+            ApplyAddIdentityLock();
             TunnelConnected(!_isServiceInError);
+        }
+
+        private void ShowAddIdAreaButtonForServiceState() {
+            if (_isServiceInError) {
+                AddIdAreaButton.Opacity = 0.1;
+                AddIdAreaButton.IsEnabled = false;
+            } else {
+                AddIdAreaButton.Opacity = 1.0;
+                AddIdAreaButton.IsEnabled = true;
+            }
+        }
+
+        public void RefreshIdentityPolicy() {
+            identityPolicyViewModel.Refresh(identities);
+            props.PendingNetworkCount = identityPolicyViewModel.PendingNetworks.Count;
+            ShowPendingNetworkRows();
+            SizeIdList();
+            ApplyAddIdentityLock();
+            if (IdentityMenu.Visibility == Visibility.Visible) {
+                IdentityMenu.ApplyRemoveLock();
+            }
+        }
+
+        // the pending rows sit in IdList so the scroller scrolls them with the identities, one row per wheel notch
+        private void ShowPendingNetworkRows() {
+            for (int i = IdList.Children.Count - 1; i >= 0; i--) {
+                if (((IdentityItem)IdList.Children[i]).PendingNetwork != null) {
+                    IdList.Children.RemoveAt(i);
+                }
+            }
+            for (int i = 0; i < identityPolicyViewModel.PendingNetworks.Count; i++) {
+                PolicyNetwork network = identityPolicyViewModel.PendingNetworks[i];
+                IdentityItem row = new IdentityItem();
+                row.PendingNetwork = network;
+                row.EnrollRequested += EnrollPendingNetwork;
+                IdList.Children.Insert(i, row);
+            }
+        }
+
+        private void SizeIdList() {
+            int rowCount = IdList.Children.Count;
+            // animate only when the row count changes, not on every event
+            if (rowCount != _idListRowCount) {
+                _idListRowCount = rowCount;
+                IdList.BeginAnimation(FrameworkElement.HeightProperty, new DoubleAnimation(IdList.ActualHeight, rowCount * 64, TimeSpan.FromSeconds(.2)));
+            }
+            if (rowCount > 0) {
+                IdListScroller.Visibility = Visibility.Visible;
+            } else {
+                IdListScroller.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        private void ApplyAddIdentityLock() {
+            GetStartedScreen.ViewModel.IsAddIdentityDisabled = identityPolicyViewModel.IsAddIdentityDisabled;
+            if (identityPolicyViewModel.IsAddIdentityDisabled) {
+                AddIdAreaButton.Opacity = 0.3;
+                AddIdAreaButton.IsEnabled = false;
+                AddIdAreaButton.ToolTip = IdentityPolicyViewModel.AddIdentityDisabledMessage;
+                ToolTipService.SetShowOnDisabled(AddIdAreaButton, true);
+                addIdentityLockShown = true;
+                return;
+            }
+            if (!addIdentityLockShown) {
+                return;
+            }
+            addIdentityLockShown = false;
+            AddIdAreaButton.ToolTip = null;
+            ShowAddIdAreaButtonForServiceState();
+        }
+
+        private void ShowAddIdentityRefused() {
+            ShowError("Unable to add identity", IdentityPolicyViewModel.AddIdentityDisabledMessage);
+        }
+
+        private bool RefuseAddIfNotPolicyNetwork(Uri controller) {
+            if (!identityPolicyViewModel.IsAddIdentityDisabled) {
+                return false;
+            }
+            if (controller != null && identityPolicyViewModel.GetNetwork(controller) != null) {
+                return false;
+            }
+            logger.Info("refusing to add an identity for controller {0}: adding identities is turned off by policy", controller);
+            ShowAddIdentityRefused();
+            return true;
+        }
+
+        private bool OpenIdentityAlreadyOnPolicyNetwork(Uri controller) {
+            if (controller == null) {
+                return false;
+            }
+            PolicyNetwork network = identityPolicyViewModel.GetNetwork(controller);
+            if (network == null) {
+                return false;
+            }
+            ZitiIdentity enrolledIdentity = identityPolicyViewModel.GetIdentity(network, identities);
+            if (enrolledIdentity == null) {
+                return false;
+            }
+            logger.Info("policy network {0} already has identity {1}, opening it instead of adding", network.Name, enrolledIdentity.Identifier);
+            OpenIdentity(enrolledIdentity);
+            return true;
+        }
+
+        private void EnrollPendingNetwork(object sender, MouseButtonEventArgs e) {
+            Uri controller = ((IdentityItem)sender).PendingNetwork.Controller;
+            RefreshIdentityPolicy();
+            PolicyNetwork network = identityPolicyViewModel.GetNetwork(controller);
+            if (network == null) {
+                logger.Warn("policy network for controller {0} left the policy before ENROLL", controller);
+                return;
+            }
+            if (OpenIdentityAlreadyOnPolicyNetwork(controller)) {
+                return;
+            }
+            logger.Info("enrolling policy network {0} for controller {1}", network.Name, network.Controller);
+            EnrollmentLink link = network.Link;
+            if (link == null) {
+                // ZET enrolls by cert or token only from a controller URL, so a JWT entry joins through its issuer.
+                link = new EnrollmentLink { Controller = network.Controller };
+            }
+            AddIdentityByURL.PrepareForConfirmedLink(link);
         }
 
         private void App_ReceiveString(string obj) {
@@ -984,7 +1122,6 @@ namespace ZitiDesktopEdge {
             monitorClient.OnReconnectFailure += MonitorClient_OnReconnectFailure;
             Application.Current.Properties.Add("MonitorClient", monitorClient);
 
-            Application.Current.Properties.Add("Identities", new List<ZitiIdentity>());
             MainMenu.OnAttachmentChange += AttachmentChanged;
             MainMenu.OnLogLevelChanged += LogLevelChanged;
             MainMenu.OnShowBlurb += MainMenu_OnShowBlurb;
@@ -1721,6 +1858,7 @@ namespace ZitiDesktopEdge {
                         }
                         if (zid.Name != null && zid.Name.Length > 0) found.Name = zid.Name;
                         if (zid.ControllerUrl != null && zid.ControllerUrl.Length > 0) found.ControllerUrl = zid.ControllerUrl;
+                        if (zid.ControllerUrls.Count > 0) found.ControllerUrls = zid.ControllerUrls;
                         if (zid.ContollerVersion != null && zid.ContollerVersion.Length > 0) found.ContollerVersion = zid.ContollerVersion;
                         found.IsEnabled = zid.IsEnabled;
                         found.IsMFAEnabled = e.Id.MfaEnabled;
@@ -1947,6 +2085,7 @@ namespace ZitiDesktopEdge {
                 SetNotifyIcon("green");
 
                 AddIdAreaButton.IsEnabled = true;
+                ApplyAddIdentityLock();
                 if (!Application.Current.Properties.Contains("ip")) {
                     Application.Current.Properties.Add("ip", status?.IpInfo?.Ip);
                 } else {
@@ -2085,7 +2224,6 @@ namespace ZitiDesktopEdge {
                     IdentityItem item = (IdentityItem)IdList.Children[i];
                     item.StopTimers();
                 }
-                int previousIdentityCount = IdList.Children.Count;
                 IdList.Children.Clear();
                 var desktopWorkingArea = SystemParameters.WorkArea;
                 if (_maxHeight > (desktopWorkingArea.Height - 10)) {
@@ -2131,18 +2269,12 @@ namespace ZitiDesktopEdge {
                             if (id.Identifier == IdentityMenu.Identity.Identifier) IdentityMenu.Identity = id;
                         }
                     }
-                    // animate only when the identity count changes, not on every event
-                    if (ids.Length != previousIdentityCount) {
-                        IdList.BeginAnimation(FrameworkElement.HeightProperty, new DoubleAnimation(IdList.ActualHeight, ids.Length * 64, TimeSpan.FromSeconds(.2)));
-                    }
-                    IdListScroller.Visibility = Visibility.Visible;
                 } else {
                     MainMenu.IdentitiesButton.Visibility = Visibility.Collapsed;
-                    IdListScroller.Visibility = Visibility.Collapsed;
-
                 }
                 AddIdButton.Visibility = Visibility.Visible;
                 AddIdAreaButton.Visibility = Visibility.Visible;
+                RefreshIdentityPolicy();
 
                 Placement();
                 SetNotifyIcon("");
@@ -2279,7 +2411,7 @@ namespace ZitiDesktopEdge {
                 }
             } catch (ServiceException e) {
                 HideLoad();
-                await ShowBlurbAsync("Unexpected error when adding identity!", e.Message);
+                ShowError(e.Message, e.AdditionalInfo);
             } catch (Exception e) {
                 ZdewLink linkControl = new ZdewLink {
                     NavigateUri = new Uri("https://openziti.discourse.group/"),
@@ -2293,14 +2425,6 @@ namespace ZitiDesktopEdge {
             }
         }
 
-        private static string PadBase64(string base64) {
-            int padding = 4 - (base64.Length % 4);
-            if (padding < 4) {
-                base64 += new string('=', padding);
-            }
-            return base64;
-        }
-
         private async void AddIdentity_Click(object sender, RoutedEventArgs e) {
             UIModel.HideOnLostFocus = false;
             OpenFileDialog jwtDialog = new OpenFileDialog();
@@ -2309,45 +2433,22 @@ namespace ZitiDesktopEdge {
             jwtDialog.Filter = "Ziti Identities (*.jwt)|*.jwt";
 
             if (jwtDialog.ShowDialog() == true) {
-                ShowLoad("Adding Identity", "Please wait while the identity is added");
                 string fileContent = File.ReadAllText(jwtDialog.FileName);
+                IdentityPolicyReader.EnrollmentJwt enrollmentJwt = IdentityPolicyReader.GetEnrollmentJwt(fileContent);
+                Uri issuer = IdentityPolicyReader.GetIssuer(enrollmentJwt);
+                RefreshIdentityPolicy();
+                if (OpenIdentityAlreadyOnPolicyNetwork(issuer) || RefuseAddIfNotPolicyNetwork(issuer)) {
+                    return;
+                }
+                ShowLoad("Adding Identity", "Please wait while the identity is added");
                 EnrollIdentifierPayload payload = new EnrollIdentifierPayload();
                 payload.UseKeychain = false;
                 string jwtFile = Path.GetFileName(jwtDialog.FileName);
                 payload.IdentityFilename = Path.GetFileNameWithoutExtension(jwtFile);
                 payload.JwtContent = fileContent.Trim();
-                string[] jwtParts = fileContent?.Split('.');
-
-                if (jwtParts != null && jwtParts.Length > 1) {
-
-                    string jsonString = @"{
-                        ""iss"": ""invalid"",
-                        ""sub"": ""invalid"",
-                        ""jti"": ""invalid"",
-                        ""aud"": [""invalid""],
-                        ""em"": ""invalid""
-                    }";
-                    dynamic jsonObj;
+                if (enrollmentJwt != null) {
                     try {
-                        string decoded = Encoding.UTF8.GetString(Convert.FromBase64String(PadBase64(jwtParts[1])));
-                        // Deserialize JSON into a dynamic object
-                        jsonObj = JsonConvert.DeserializeObject(decoded);
-                        jsonString = decoded;
-                    } catch {
-                        //any exceptions means this is not json... parse the jsonString that represents the failure instead
-                        jsonObj = JsonConvert.DeserializeObject(jsonString);
-                    }
-#if DEBUG
-                    Console.WriteLine(jsonString);
-                    // Access properties dynamically
-                    Console.WriteLine($"ISS: {jsonObj.iss}");
-                    Console.WriteLine($"SUB: {jsonObj.sub}");
-                    Console.WriteLine($"JTI: {jsonObj.jti}");
-                    Console.WriteLine($"AUD: {string.Join(", ", jsonObj.aud)}");
-                    Console.WriteLine($"EM: {jsonObj.em}");
-#endif
-                    try {
-                        switch ($"{jsonObj.em}") {
+                        switch (enrollmentJwt.EnrollmentMethod) {
                             case "network":
                                 await AddId(payload);
                                 break;
@@ -2622,6 +2723,10 @@ namespace ZitiDesktopEdge {
         }
 
         private void AddIdentityContextMenu(object sender, MouseButtonEventArgs e) {
+            RefreshIdentityPolicy();
+            if (identityPolicyViewModel.IsAddIdentityDisabled) {
+                return;
+            }
             var stackPanel = sender as StackPanel;
             if (stackPanel?.ContextMenu != null) {
                 stackPanel.ContextMenu.PlacementTarget = stackPanel;

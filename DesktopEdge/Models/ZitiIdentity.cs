@@ -33,6 +33,7 @@ namespace ZitiDesktopEdge.Models {
         public List<ZitiService> Services { get; set; }
         public string Name { get; set; }
         public string ControllerUrl { get; set; }
+        public List<string> ControllerUrls { get; set; } = new List<string>();
 
         public string ContollerVersion { get; set; }
         public bool IsEnabled { get; set; }
@@ -123,6 +124,7 @@ namespace ZitiDesktopEdge.Models {
         public static ZitiIdentity FromClient(DataStructures.Identity id) {
             ZitiIdentity zid = new ZitiIdentity() {
                 ControllerUrl = (id.Config == null) ? "" : id.Config.ztAPI,
+                ControllerUrls = ConfigControllerUrls(id.Config),
                 ContollerVersion = id.ControllerVersion,
                 EnrollmentStatus = "status",
                 Fingerprint = id.FingerPrint,
@@ -175,6 +177,20 @@ namespace ZitiDesktopEdge.Models {
             zid.ExtAuthProviders?.Sort();
             logger.Info("Identity: {0} updated To {1}", zid.Name, Newtonsoft.Json.JsonConvert.SerializeObject(id));
             return zid;
+        }
+
+        private static List<string> ConfigControllerUrls(DataStructures.Config config) {
+            List<string> controllerUrls = new List<string>();
+            if (config == null) {
+                return controllerUrls;
+            }
+            if (!string.IsNullOrEmpty(config.ztAPI)) {
+                controllerUrls.Add(config.ztAPI);
+            }
+            if (config.ztAPIs != null) {
+                controllerUrls.AddRange(config.ztAPIs.Where(url => !string.IsNullOrEmpty(url)));
+            }
+            return controllerUrls;
         }
 
         public void ShowMFAToast(string message) {

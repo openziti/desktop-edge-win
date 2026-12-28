@@ -229,7 +229,21 @@ namespace ZitiDesktopEdge {
             }
 
             ForgetIdentityConfirmView.Visibility = Visibility.Collapsed;
+            MainWindow.RefreshIdentityPolicy();
+            ApplyRemoveLock();
         }
+
+        public void ApplyRemoveLock() {
+            if (identityPolicyViewModel.IsRemoveIdentityDisabled(_identity)) {
+                ForgetIdentityConfirmView.Visibility = Visibility.Collapsed;
+                ForgetIdentityButton.Visibility = Visibility.Collapsed;
+                ManagedIdentityLabel.Visibility = Visibility.Visible;
+            } else {
+                ForgetIdentityButton.Visibility = Visibility.Visible;
+                ManagedIdentityLabel.Visibility = Visibility.Collapsed;
+            }
+        }
+
         private void PopulateExternalProviders(IdentityDetails deets) {
             string policyProvider = policyViewModel.PolicyDefaultExtAuthProvider;
             bool policyLocked = policyViewModel.IsDefaultExtAuthPolicyLocked;
@@ -362,18 +376,24 @@ namespace ZitiDesktopEdge {
         }
 
         private ManagedSettingsViewModel policyViewModel;
+        private IdentityPolicyViewModel identityPolicyViewModel;
 
         public IdentityDetails() {
             InitializeComponent();
             DataContext = this;
             ServiceList.ItemsSource = IdentityDetailsViewModel.Services;
             policyViewModel = (ManagedSettingsViewModel)Application.Current.Properties["ManagedSettingsViewModel"];
+            identityPolicyViewModel = (IdentityPolicyViewModel)Application.Current.Properties["IdentityPolicyViewModel"];
         }
         private void HideMenu(object sender, MouseButtonEventArgs e) {
             this.Visibility = Visibility.Collapsed;
         }
 
         private void ForgetIdentity(object sender, MouseButtonEventArgs e) {
+            MainWindow.RefreshIdentityPolicy();
+            if (identityPolicyViewModel.IsRemoveIdentityDisabled(_identity)) {
+                return;
+            }
             if (this.Visibility == Visibility.Visible && ForgetIdentityConfirmView.Visibility == Visibility.Collapsed) {
                 ForgetIdentityConfirmView.Visibility = Visibility.Visible;
             }
@@ -401,8 +421,7 @@ namespace ZitiDesktopEdge {
 
                 OnForgot?.Invoke(forgotten);
             } catch (DataStructures.ServiceException se) {
-                Logger.Error(se, se.Message);
-                OnError(se.Message);
+                OnError(se.AdditionalInfo);
             } catch (Exception ex) {
                 Logger.Error(ex, "Unexpected: " + ex.Message);
                 OnError("An unexpected error has occured while removing the identity. Please verify the service is still running and try again.");
