@@ -67,4 +67,5 @@ with no saved login gets the **Proxy Login** screen. A proxy that needs no login
 back to your session, unlock it or reconnect over Remote Desktop, Ziti Desktop Edge sends your login if the tunnel
 service still waits for one.
 
-If **System** mode is set and your Windows settings have no proxy, your identities connect directly.
+While your Windows settings have no proxy, picking **System** shows "No system proxy is set." and keeps the mode you
+had. If you remove your Windows proxy while **System** is saved, pick **None** and **Save**.

@@ -54,25 +54,34 @@ namespace ZitiDesktopEdge.ViewModels {
         public ProxyMode SelectedProxyMode {
             get => _selectedProxyMode;
             set {
-                string systemProxyText = SelectProxyMode(value);
-                if (systemProxyText != null) {
-                    OnShowBlurb?.Invoke(systemProxyText);
+                if (value != ProxyMode.System) {
+                    SelectProxyMode(value);
+                    return;
                 }
+                ProxyLookup lookup = SystemProxy.LookUpCurrentUserStaticProxy();
+                string refusal = lookup.ErrorText;
+                if (refusal == null && lookup.Proxy == null) {
+                    refusal = SystemProxy.NoProxyText;
+                }
+                if (refusal != null) {
+                    OnShowBlurb?.Invoke(refusal);
+                    // the ComboBox ignores a change raised while it sets this, so it moves back to the mode still selected
+                    // only once its selection finishes
+                    Application.Current.Dispatcher.BeginInvoke(new Action(() => OnPropertyChanged(nameof(SelectedProxyMode))));
+                    return;
+                }
+                SelectProxyMode(ProxyMode.System);
+                FillFieldsFromSystemProxy(lookup);
             }
         }
 
-        /// <summary>The system proxy lookup's error or "no proxy" text for the user, or null.</summary>
-        private string SelectProxyMode(ProxyMode mode) {
+        private void SelectProxyMode(ProxyMode mode) {
             _selectedProxyMode = mode;
             OnPropertyChanged(nameof(SelectedProxyMode));
             OnPropertyChanged(nameof(IsProxyEndpointEditable));
             OnPropertyChanged(nameof(IsProxyPortEditable));
             OnPropertyChanged(nameof(ShowsProxyFields));
             _systemProxyError = null;
-            if (mode != ProxyMode.System) {
-                return null;
-            }
-            return FillFieldsFromSystemProxy();
         }
 
         private bool IsManualProxy => SelectedProxyMode == ProxyMode.Manual;
@@ -194,11 +203,6 @@ namespace ZitiDesktopEdge.ViewModels {
                 if (SelectedProxyMode == ProxyMode.None) {
                     return null;
                 }
-                // a save that keeps System mode does not need the system proxy, so only a switch to System is blocked
-                bool switchesToSystemProxy = SelectedProxyMode == ProxyMode.System && SavedProxyMode != ProxyMode.System;
-                if (switchesToSystemProxy && _systemProxyError != null) {
-                    return _systemProxyError;
-                }
                 if (IsManualProxy && HostIsUrl) {
                     Uri hostUrl = HostUrl;
                     if (hostUrl == null || hostUrl.Scheme != Uri.UriSchemeHttp) {
@@ -238,8 +242,11 @@ namespace ZitiDesktopEdge.ViewModels {
             bool proxyInUseContainsLogin = _proxyInUseUrl != null && ProxyEndpoint.ParseUsername(_proxyInUseUrl) != null;
             if (savedProxyMode == ProxyMode.System) {
                 SelectProxyMode(ProxyMode.System);
+                ProxyLookup lookup = SystemProxy.LookUpCurrentUserStaticProxy();
+                FillFieldsFromSystemProxy(lookup);
                 // each open would repeat "no system proxy" for nothing, but a lookup error still needs fixing
-                if (_systemProxyError != null) {
+                if (lookup.ErrorText != null) {
+                    _systemProxyError = lookup.ErrorText;
                     OnShowBlurb?.Invoke(_systemProxyError);
                 }
             } else if (proxyInUseContainsLogin) {
@@ -285,23 +292,17 @@ namespace ZitiDesktopEdge.ViewModels {
             FillLogin(savedLogin);
         }
 
-        private string FillFieldsFromSystemProxy() {
+        private void FillFieldsFromSystemProxy(ProxyLookup lookup) {
             ProxyHost = "";
             ProxyPort = "";
             FillLogin(null);
-            ProxyLookup lookup = SystemProxy.LookUpCurrentUserStaticProxy();
-            if (lookup.ErrorText != null) {
-                _systemProxyError = lookup.ErrorText;
-                return _systemProxyError;
-            }
             if (lookup.Proxy == null) {
-                return SystemProxy.NoProxyText;
+                return;
             }
             DnsEndPoint systemProxy = lookup.Proxy;
             ProxyHost = systemProxy.Host;
             ProxyPort = systemProxy.Port.ToString();
             FillLoginFromStore(systemProxy.Host, systemProxy.Port);
-            return null;
         }
 
         public async Task<bool> SaveIfChangedAsync() {
