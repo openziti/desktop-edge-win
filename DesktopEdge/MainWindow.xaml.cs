@@ -2407,7 +2407,7 @@ namespace ZitiDesktopEdge {
             // Always targets the default Windows service.
             try {
                 ShowLoad("Disabling Service", "Please wait for the service to stop.");
-                var r = await monitorClient.StopServiceAsync();
+                var r = await monitorClient.StopServiceAsync(TimeSpan.FromSeconds(60));
                 if (r.Code != 0) {
                     logger.Error("the monitor failed to stop the data service. Message:{Message}, Error:{Error}", r.Message, r.Error);
                     ShowError("Error Disabling Service", r.Error);

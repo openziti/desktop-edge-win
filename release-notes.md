@@ -1,3 +1,8 @@
+# Release 2.12.2.0
+## Bugs fixed
+* [Issue 1119](https://github.com/openziti/desktop-edge-win/issues/1119) - After a restart of the Ziti services, a settings change no longer shows ziti-edge-tunnel as stopped while it is running
+* [Issue 1500](https://github.com/openziti/ziti-tunnel-sdk-c/issues/1500) - A disconnect that takes more than 3 seconds shows Service is Stopping instead of Error Disabling Service
+
 # Release 2.12.1.0
 ## What's New
 updated to ziti-edge-tunnel v1.23.3
