@@ -243,6 +243,38 @@ namespace ZitiDesktopEdge.DataStructures {
         public SetLogLevelPayload Data { get; set; }
     }
 
+    /// <summary>
+    /// A Url with a login in it is saved by ziti-edge-tunnel for every user. Any other Url, with Username and Password,
+    /// lasts until the sender signs out. A null Url removes both.
+    /// </summary>
+    public class SetProxyPayload {
+        public string Url { get; set; }
+        public string Username { get; set; }
+        public string Password { get; set; }
+    }
+
+    /// <summary>
+    /// ziti-edge-tunnel's Proxy section. Url is the proxy in use, its password masked. ProxyAuthRequired is true while
+    /// ziti-edge-tunnel waits for a login, after the proxy answered 407 or the sender of the login signed out.
+    /// </summary>
+    public class ProxyInfo {
+        public string Url { get; set; }
+        public bool ProxyAuthRequired { get; set; }
+        public bool ProxyLoginRejected { get; set; }
+    }
+
+    /// <summary>A request whose JSON can hold a password, so the IPC clients never log it.</summary>
+    public interface ISecretPayload {
+    }
+
+    public class SetProxyFunction : ServiceFunction, ISecretPayload {
+        public SetProxyFunction(SetProxyPayload proxy) {
+            this.Command = "SetProxy";
+            this.Data = proxy;
+        }
+        public SetProxyPayload Data { get; set; }
+    }
+
     public class ZitiDumpPayloadFunction {
         public string DumpPath { get; set; }
     }
@@ -449,6 +481,7 @@ namespace ZitiDesktopEdge.DataStructures {
         public int ApiPageSize { get; set; }
         public bool L2Enabled { get; set; }
         public string PcapInterface { get; set; }
+        public ProxyInfo Proxy { get; set; }
 
 #if DEBUG
         public void Dump(System.IO.TextWriter writer) {
@@ -536,6 +569,10 @@ namespace ZitiDesktopEdge.DataStructures {
         public string LogLevel { get; set; }
     }
 
+    public class ProxyEvent : ActionEvent {
+        public string Error { get; set; }
+    }
+
     /// <summary>
     /// Inbound IPC request that atomically updates every maintenance-window field. The
     /// monitor service validates the whole payload, then writes settings.json once. Replaces
@@ -551,6 +588,12 @@ namespace ZitiDesktopEdge.DataStructures {
         public int? DayOfWeek { get; set; }
         public int? DayOfMonth { get; set; }
         public MaintenanceWindowMonthlyOrdinal? MonthlyOrdinal { get; set; }
+    }
+
+    public enum ProxyMode {
+        None,
+        Manual,
+        System,
     }
 
     public class MonitorServiceStatusEvent : SvcResponse {

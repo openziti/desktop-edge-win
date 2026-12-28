@@ -20,6 +20,7 @@ using System.IO;
 using System.IO.Pipes;
 using System.Security.Principal;
 using System.Security.AccessControl;
+using System.Threading;
 using System.Threading.Tasks;
 
 using Newtonsoft.Json;
@@ -54,6 +55,11 @@ namespace ZitiDesktopEdge.ServiceClient {
         public event EventHandler<ControllerEvent> OnControllerEvent;
         public event EventHandler<AuthenticationEvent> OnAuthenticationEvent;
         public event EventHandler<PostureStatusEvent> OnPostureStatusEvent;
+        public event EventHandler<ProxyEvent> OnProxyEvent;
+
+        // Held from a request's send until its reply is read. Proxy events send SetProxy while another request
+        // can be waiting on ipcReader, and two reads at once take each other's reply.
+        private readonly SemaphoreSlim _rpcLock = new SemaphoreSlim(1, 1);
 
         protected override void ShutdownEvent(StatusEvent e) {
             Logger.Debug("Clean shutdown detected from ziti");
@@ -213,11 +219,21 @@ namespace ZitiDesktopEdge.ServiceClient {
         }
 
         async private Task sendDataClientAsync(object objtoSend) {
-            await sendAsync("data", objtoSend);
+            await _rpcLock.WaitAsync();
+            try {
+                await sendAsync("data", objtoSend);
+            } catch {
+                _rpcLock.Release();
+                throw;
+            }
         }
 
         async protected Task<T> readDataClientAsync<T>(StreamReader reader) where T : SvcResponse {
-            return await readAsync<T>("data", reader, DefaultReadTimeout);
+            try {
+                return await readAsync<T>("data", reader, DefaultReadTimeout);
+            } finally {
+                _rpcLock.Release();
+            }
         }
 
         async public Task<ZitiTunnelStatus> GetStatusAsync() {
@@ -495,6 +511,10 @@ namespace ZitiDesktopEdge.ServiceClient {
                         PostureStatusEvent postureStatusEvent = serializer.Deserialize<PostureStatusEvent>(jsonReader);
                         OnPostureStatusEvent?.Invoke(this, postureStatusEvent);
                         break;
+                    case "proxy":
+                        ProxyEvent proxyEvent = serializer.Deserialize<ProxyEvent>(jsonReader);
+                        OnProxyEvent?.Invoke(this, proxyEvent);
+                        break;
                     default:
                         Logger.Debug("unexpected operation! " + evt.Op);
                         break;
@@ -534,6 +554,23 @@ namespace ZitiDesktopEdge.ServiceClient {
             if (resp?.Code != 0) {
                 Logger.Warn("failed to update interface config. {0} {1}", resp.Message, resp.Error);
                 throw new ServiceException("Failed to update interface config", resp, "Unexpected error.");
+            }
+            return resp;
+        }
+
+        async public Task<SvcResponse> SetProxyAsync(SetProxyPayload proxy) {
+            SvcResponse resp = null;
+            try {
+                await sendDataClientAsync(new SetProxyFunction(proxy));
+                resp = await readDataClientAsync<SvcResponse>(ipcReader);
+            } catch (Exception ex) {
+                Logger.Error(ex, "Unexpected error");
+                CommunicationError(ex);
+                throw;
+            }
+            if (resp?.Code != 0) {
+                Logger.Warn("ziti-edge-tunnel rejected the proxy. {0} {1}", resp?.Message, resp?.Error);
+                throw new ServiceException("Failed to set the proxy", resp, resp?.Error);
             }
             return resp;
         }

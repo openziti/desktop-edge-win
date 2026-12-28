@@ -1,3 +1,7 @@
+# Release 2.12.2.0
+## What's New
+* [Issue 675](https://github.com/openziti/desktop-edge-win/issues/675) - Tunnel Config has an HTTP Proxy setting: None, Manual (host and port, or a full URL with a login), or System (the user's static Windows proxy, read on Save). ziti-edge-tunnel saves the proxy for every user. A login in Username and Password is saved per user in Windows Credential Manager, and the UI sends it when the proxy asks for one. With no saved login, a Proxy Login screen asks the user. Test Proxy checks that the proxy reaches the controller. See [doc/proxy/proxy.md](doc/proxy/proxy.md)
+
 # Release 2.12.1.0
 ## What's New
 updated to ziti-edge-tunnel v1.23.3

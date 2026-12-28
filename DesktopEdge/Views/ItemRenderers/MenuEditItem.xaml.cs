@@ -34,17 +34,22 @@ namespace ZitiDesktopEdge {
     /// </summary>
     public partial class MenuEditItem : UserControl {
 
-        private string _label = "";
+        public static readonly DependencyProperty LabelProperty = DependencyProperty.Register(
+            nameof(Label), typeof(string), typeof(MenuEditItem),
+            new PropertyMetadata("", (d, e) => ((MenuEditItem)d).MainLabel.Text = (string)e.NewValue));
 
         public string Label {
             get {
-                return _label;
+                return (string)GetValue(LabelProperty);
             }
             set {
-                this._label = value;
-                MainLabel.Text = this._label;
+                SetValue(LabelProperty, value);
             }
         }
+        public static readonly DependencyProperty ValueProperty = DependencyProperty.Register(
+            nameof(Value), typeof(string), typeof(MenuEditItem),
+            new PropertyMetadata("", (d, e) => ((MenuEditItem)d).MainEdit.Text = (string)e.NewValue));
+
         public string Value {
             get {
                 return MainEdit.Text;

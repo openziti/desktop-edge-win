@@ -60,6 +60,7 @@ namespace ZitiDesktopEdge {
         private DateTime _startDate;
         private System.Windows.Forms.Timer _tunnelUptimeTimer;
         private DataClient serviceClient = null;
+        private ZitiDesktopEdge.ViewModels.ProxyLoginViewModel proxyLoginViewModel;
         MonitorClient monitorClient = null;
         private bool _isAttached = true;
         private bool _isServiceInError = false;
@@ -575,6 +576,9 @@ namespace ZitiDesktopEdge {
                                 });
                             }
                         }
+                    } else if (value == "proxy-login") {
+                        MainMenu.Visibility = Visibility.Collapsed;
+                        IdentityMenu.Visibility = Visibility.Collapsed;
                     } else if (value == "mfa-setup") {
                         string setupIdentifier = null;
                         args.TryGetValue("identifier", out setupIdentifier);
@@ -956,6 +960,12 @@ namespace ZitiDesktopEdge {
                 App_ReceiveString(app.EnrollmentLink);
             }
 
+            proxyLoginViewModel = (ZitiDesktopEdge.ViewModels.ProxyLoginViewModel)Application.Current.Properties["ProxyLoginViewModel"];
+            ProxyLoginScreen.DataContext = proxyLoginViewModel;
+            proxyLoginViewModel.LoginNeeded += ToastProxyLoginIfHidden;
+            proxyLoginViewModel.OnError += MainMenu_OnShowBlurb;
+            proxyLoginViewModel.PropertyChanged += CopyProxyLoginPasswordToBox;
+
             // add a new service client
             serviceClient = new DataClient("UI-DataClient");
             serviceClient.OnClientConnected += ServiceClient_OnClientConnected;
@@ -971,6 +981,7 @@ namespace ZitiDesktopEdge {
             serviceClient.OnControllerEvent += ServiceClient_OnControllerEvent;
             serviceClient.OnAuthenticationEvent += ServiceClient_OnAuthenticationEvent;
             serviceClient.OnPostureStatusEvent += ServiceClient_OnPostureStatusEvent;
+            serviceClient.OnProxyEvent += ServiceClient_OnProxyEvent;
             serviceClient.OnCommunicationError += ServiceClient_OnCommunicationError;
             Application.Current.Properties.Add("ServiceClient", serviceClient);
 
@@ -1417,6 +1428,65 @@ namespace ZitiDesktopEdge {
             ShowToast("Important Notice", message, null);
         }
 
+        // a window partly behind another app still counts as showing: the user can see the login screen
+        private void ToastProxyLoginIfHidden(string message) {
+            if (IsVisible && WindowState != WindowState.Minimized) {
+                return;
+            }
+            ShowProxyLoginToast(message);
+        }
+
+        private void ShowProxyLoginToast(string message) {
+            try {
+                logger.Debug("showing proxy login toast: {}", message);
+                new ToastContentBuilder().AddArgument("action", "proxy-login").AddText(message).Show();
+                NotificationsShownCount++;
+            } catch {
+                logger.Warn("couldn't show toast: {}", message);
+            }
+        }
+
+        private void ProxyLoginSave_Click(object sender, MouseButtonEventArgs e) {
+            proxyLoginViewModel.SaveCommand.Execute(null);
+        }
+
+        private void ProxyLoginPassword_Changed(object sender, RoutedEventArgs e) {
+            proxyLoginViewModel.Password = ProxyLoginPassword.Password;
+        }
+
+        /// <summary>
+        /// PasswordBox.Password is not a dependency property, so it cannot bind to the view model.
+        /// The compare ends the loop with ProxyLoginPassword_Changed.
+        /// </summary>
+        private void CopyProxyLoginPasswordToBox(object viewModel, PropertyChangedEventArgs args) {
+            if (args.PropertyName != nameof(ZitiDesktopEdge.ViewModels.ProxyLoginViewModel.Password)) {
+                return;
+            }
+            if (ProxyLoginPassword.Password != proxyLoginViewModel.Password) {
+                ProxyLoginPassword.Password = proxyLoginViewModel.Password;
+            }
+        }
+
+        private void ServiceClient_OnProxyEvent(object sender, ProxyEvent e) {
+            this.Dispatcher.Invoke(() => ApplyProxyEvent(e));
+        }
+
+        private async void ApplyProxyEvent(ProxyEvent e) {
+            try {
+                await proxyLoginViewModel.ApplyProxyEventAsync(e);
+            } catch (Exception ex) {
+                logger.Error(ex, "applying ziti-edge-tunnel's proxy event {action} failed", e.Action);
+            }
+        }
+
+        private async void ApplyProxyStatus(ProxyInfo proxy) {
+            try {
+                await proxyLoginViewModel.ApplyProxyStatusAsync(proxy);
+            } catch (Exception ex) {
+                logger.Error(ex, "applying ziti-edge-tunnel's proxy status failed");
+            }
+        }
+
         private void QueueExtAuthNotification(ZitiIdentity identity) {
             string displayName = string.IsNullOrEmpty(identity.Name) ? identity.Identifier : identity.Name;
             var button = new ToastButton()
@@ -1617,6 +1687,7 @@ namespace ZitiDesktopEdge {
             MFASetup.Visibility = Visibility.Collapsed;
             HideModal();
             MainMenu.Disconnected();
+            proxyLoginViewModel.ForgetTunnelerProxyState();
 
             for (int i = 0; i < IdList.Children.Count; i++) {
                 IdentityItem item = (IdentityItem)IdList.Children[i];
@@ -1895,6 +1966,7 @@ namespace ZitiDesktopEdge {
                 InitializeTimer((int)e.Status.Duration);
                 LoadStatusFromService(e.Status);
                 LoadIdentities(true);
+                ApplyProxyStatus(e.Status.Proxy);
                 GetStartedScreen.ViewModel.UpdateForState(serviceClient.Connected, identities.Count);
                 IdentityDetails deets = ((MainWindow)Application.Current.MainWindow).IdentityMenu;
                 if (deets.IsVisible) {

@@ -160,7 +160,11 @@ namespace ZitiDesktopEdge.ServiceClient {
                     string toSend = JsonConvert.SerializeObject(objToSend, serializerSettings);
 
                     if (toSend?.Trim() != null) {
-                        debugServiceCommunication(Id, "send", channel, toSend);
+                        if (objToSend is ISecretPayload) {
+                            debugServiceCommunication(Id, "send", channel, $"{objToSend.GetType().Name}, not logged since it can carry a password");
+                        } else {
+                            debugServiceCommunication(Id, "send", channel, toSend);
+                        }
                         if (ipcWriter != null) {
                             await ipcWriter.WriteAsync(toSend);
                             await ipcWriter.WriteAsync('\n');

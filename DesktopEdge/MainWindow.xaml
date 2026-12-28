@@ -21,6 +21,7 @@
         xmlns:local="clr-namespace:ZitiDesktopEdge"
         xmlns:debug="clr-namespace:Ziti.Desktop.Edge.Views.Screens"
         xmlns:utils="clr-namespace:Ziti.Desktop.Edge.Utils"
+        xmlns:vm="clr-namespace:ZitiDesktopEdge.ViewModels"
         mc:Ignorable="d"
         ShowInTaskbar="False"
         x:Name="MainUI"
@@ -296,7 +297,26 @@
                     <Label Name="UploadSpeedLabel" Foreground="White" Margin="0,-20,0,30" Content="KBps" FontSize="11" HorizontalAlignment="Center"  />
                 </StackPanel>
             </Grid>
-            <Grid HorizontalAlignment="Stretch" Margin="0,8,0,8" Grid.IsSharedSizeScope="True">
+            <!-- Width matches the 400 wide card: an Auto column measures the wrapped text at infinite width and would widen the window -->
+            <Border x:Name="ProxyLoginScreen" Visibility="{Binding LoginScreenVisibility}" Width="372" Margin="14,8,14,8" Padding="20,10,20,10">
+                <StackPanel>
+                    <Label Content="Proxy Login" Foreground="White" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center"/>
+                    <TextBlock Text="{x:Static vm:ProxyLoginViewModel.AuthenticationRequiredText}" TextWrapping="Wrap" TextAlignment="Center" FontSize="12"
+                               Foreground="White" Opacity="0.7" FontFamily="pack://application:,,,/Assets/Fonts/#Open Sans" Margin="0,0,0,16"/>
+                    <Label Content="Username" Style="{StaticResource FormLabel}" Foreground="White" HorizontalAlignment="Left" Margin="0,0,0,4"/>
+                    <TextBox x:Name="ProxyLoginUsername" Text="{Binding Username, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FormTextBox}"
+                             BorderThickness="0" Margin="0,0,0,10"/>
+                    <Label Content="Password" Style="{StaticResource FormLabel}" Foreground="White" HorizontalAlignment="Left" Margin="0,0,0,4"/>
+                    <PasswordBox x:Name="ProxyLoginPassword" PasswordChanged="ProxyLoginPassword_Changed" Style="{StaticResource FormPasswordBox}"
+                                 BorderThickness="0" Margin="0,0,0,10"/>
+                    <TextBlock Text="{x:Static vm:ProxyLoginViewModel.LoginRejectedText}" Visibility="{Binding LoginRejectedVisibility}"
+                               TextWrapping="Wrap" TextAlignment="Center" FontSize="12" Foreground="#F4044D"
+                               FontFamily="pack://application:,,,/Assets/Fonts/#Open Sans" Margin="0,0,0,10"/>
+                    <local:StyledButton x:Name="ProxyLoginSaveButton" OnClick="ProxyLoginSave_Click" Label="Save" Margin="0,6,0,0"/>
+                </StackPanel>
+            </Border>
+            <Grid HorizontalAlignment="Stretch" Margin="0,8,0,8" Grid.IsSharedSizeScope="True"
+                  Visibility="{Binding DataContext.IdentityListVisibility, ElementName=ProxyLoginScreen}">
                 <!-- Mock the grid definitions for identity items so the headers align with list items -->
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -469,7 +489,14 @@
                 </Grid.RowDefinitions>
                 <Image x:Name="RedBlurb" Source="/Assets/Images/WarningRed.png" Grid.Column="0" Width="30" Grid.Row="1" Height="30" Margin="0,0,0,0"></Image>
                 <Image x:Name="InfoBlurb" Visibility="Collapsed" Source="/Assets/Images/Warning.png" Grid.Column="0" Width="30" Grid.Row="1" Height="30" Margin="0,0,0,0"></Image>
-                <Label x:Name="Blurb" Content="An Update is available!" MouseUp="BlurbAction" Grid.Column="1" Padding="0,0,0,0" Grid.Row="1" Margin="0,0,0,0"  Foreground="#000000" FontSize="12" Cursor="Hand" HorizontalAlignment="Center" VerticalAlignment="Center"></Label>
+                <Label x:Name="Blurb" Content="An Update is available!" MouseUp="BlurbAction" Grid.Column="1" Padding="0,0,0,0" Grid.Row="1" Margin="0,0,0,0"  Foreground="#000000" FontSize="12" Cursor="Hand" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Label.ContentTemplate>
+                        <DataTemplate>
+                            <!-- MainGrid's Auto column takes its widest child's width, so a wider message widens the window -->
+                            <TextBlock Text="{Binding}" TextWrapping="Wrap" MaxWidth="250"/>
+                        </DataTemplate>
+                    </Label.ContentTemplate>
+                </Label>
                 <Image Source="/Assets/Images/closeBlack.png" Grid.Column="2" Width="10" Height="10" Grid.Row="1" Margin="0,0,0,0" Cursor="Hand" MouseUp="DoHideBlurb"></Image>
             </Grid>
         </Grid>

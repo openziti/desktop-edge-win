@@ -67,6 +67,9 @@ namespace ZitiDesktopEdge {
                 ManagedSettingsViewModel policyViewModel = new ManagedSettingsViewModel();
                 policyViewModel.ApplyState(policyState);
                 Current.Properties["ManagedSettingsViewModel"] = policyViewModel;
+                ProxySettingsViewModel proxyViewModel = new ProxySettingsViewModel();
+                Current.Properties["ProxySettingsViewModel"] = proxyViewModel;
+                Current.Properties["ProxyLoginViewModel"] = new ProxyLoginViewModel(proxyViewModel);
 
                 EnrollmentLink = Array.Find(e.Args, EnrollmentLinkReader.IsEnrollmentLink);
 
