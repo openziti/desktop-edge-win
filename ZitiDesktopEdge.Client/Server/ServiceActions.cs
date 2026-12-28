@@ -29,7 +29,6 @@ namespace ZitiDesktopEdge.Server {
         private static ServiceController sc = new ServiceController("ziti");
         public static string ServiceStatus() {
             try {
-                // ServiceController caches Status from its first read until Refresh
                 sc.Refresh();
                 var status = sc.Status;
                 Logger.Debug("service status asked for. current value: {0}", status);
