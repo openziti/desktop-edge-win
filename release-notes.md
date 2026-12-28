@@ -1,3 +1,12 @@
+# Release 2.13.0.0
+## What's New
+* Identity group policies under `HKLM\SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for Windows\ziti-edge-tunnel`. See `ZitiUpdateService/POLICY-ADMIN-GUIDE.md`
+  * `Networks` lists the organization's networks. Each one with no identity yet shows a PENDING row that enrolls when clicked
+  * `DisableAddIdentity` turns adding identities off, except for the networks in `Networks`
+  * `DisableRemoveIdentity` stops users forgetting identities on the networks in `Networks`
+  * `AllowedCAs` loads only identities whose network's CA is listed, and shows the others as blocked
+  * `InterceptOnly` keeps the device from hosting services. Users can also set Intercept Only in Tunnel Config
+
 # Release 2.12.1.0
 ## What's New
 updated to ziti-edge-tunnel v1.23.3

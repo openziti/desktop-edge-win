@@ -108,65 +108,55 @@ See [Identity policies](#identity-policies) for the behavior.
 
 ## Identity policies
 
-The identity policies live under `HKLM\SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for
-Windows\ziti-edge-tunnel`, in the GPO editor under **NetFoundry → Ziti Desktop Edge for Windows →
-Identities**. They match the managed app configuration of Ziti Desktop Edge for macOS (`networks`,
-`disableAddIdentity`, `disableRemoveIdentity`, `allowedCAs`).
+The identity policies live under `HKLM\SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for Windows\ziti-edge-tunnel`,
+in the GPO editor under **NetFoundry → Ziti Desktop Edge for Windows → Identities**.
 
-Both the `ziti` service and the UI read the key, every time they need it: the service on each add,
-enroll, load or remove command, the UI each time its window is activated and before each add, enroll
-or forget. A change applies to the next action with no restart.
+The `ziti` service enforces them for every client, so adding or removing without the UI fails the same way. The values,
+the errors the service returns, and its known limits are in
+[Windows group policy](https://github.com/openziti/ziti-tunnel-sdk-c/blob/main/docs/windows-group-policy.md) in
+ziti-tunnel-sdk-c. This section covers what the UI shows.
+
+The service reads the key on each command, and the UI each time its window is activated, so a change needs no
+restart.
 
 ### Networks
 
-Each String value under the `Networks` subkey is one network, whatever its name (the ADMX list names
-them `1`, `2`, ...). A value is either:
+Each String value under `Networks` is one network: a `ziti://enroll` link, the same link a user can open from a
+browser, or a network JWT from `ziti edge list network-jwts`. The ADMX list names the values `1`, `2`, and so on.
 
-- an enrollment link, `ziti://enroll?controller=<https URL>[&provider=<name>][&type=cert|token]`, the
-  same link a user can open from a browser. A blank `provider` or `type` counts as not set, or
-- a network JWT, as the controller serves it from `/edge/client/v1/network-jwts` or
-  `ziti edge list network-jwts`. A one-time enrollment token is invalid here, since one policy is
-  shared by many devices.
+```text
+ziti://enroll?controller=https://ctrl.example.com
+ziti://enroll?controller=https://ctrl.example.com:8441&provider=company-sso&type=cert
+```
 
-A controller matches when its host (case ignored) and port (443 when not given) are equal. A network
-JWT's controller is its `iss` claim. An identity is on a configured network when any controller URL
-in its config file matches.
+- Each network with no identity yet shows a row at the top of the identity list with the controller's host, its URL,
+  and **PENDING**. Nothing enrolls until the user clicks the row.
+- A link runs the same flow as opening the link, with its provider and type. A network JWT runs it for the JWT's
+  controller, and the user picks the provider and type.
+- A pending row works while adding identities is turned off.
+- Opening a link or JWT for a network that already has an identity opens that identity and adds nothing.
+- When two values name the same controller, the first by value name, sorted without case, wins.
 
-Each network with no identity yet shows a row at the top of the identity list with the controller's
-host, its URL and a **PENDING** toggle. Nothing enrolls until the user clicks the row: a link entry
-runs the same flow as opening the link, with its provider and type. A network JWT entry runs that
-flow for the JWT's controller, and the user picks the provider and type. A pending row works while
-adding identities is turned off. Opening a link or JWT for a configured network that already has an
-identity opens that identity and adds nothing.
+### DisableAddIdentity
 
-An invalid value (neither a link nor a network JWT, a one-time token, or not a String) is skipped and
-logged at WARN with its value name. The other values still apply. When two values name the same
-controller, the first by value name (sorted without case) wins.
+With `DisableAddIdentity` on:
 
-### Locks
+- **ADD** in the main window and the add items in the tray menu are grayed, with the tooltip:
 
-- `DisableAddIdentity` nonzero: the **ADD** button is grayed with the tooltip "Adding identities is
-  managed by your organization." A link or JWT for any network not under `Networks` is refused with
-  that message. The `ziti` service refuses the add, enroll and load commands for such a controller too,
-  so adding without the UI fails the same way, logged at INFO with the controller.
-- `DisableRemoveIdentity` nonzero: for an identity on a configured network, **Forget This Identity** is
-  replaced by "Managed by your organization", and the `ziti` service refuses to remove it with
-  "Removing this identity is turned off by your organization.", logged at INFO with the identifier.
-  Identities on other networks can still be forgotten.
+  ```text
+  Adding identities is managed by your organization.
+  ```
 
-Unlike the update settings, a `DisableAddIdentity` or `DisableRemoveIdentity` value of the wrong type
-counts as on, so a mistake in the policy does not lift a lock. A policy key that exists but cannot be
-read also keeps both locks on.
+- The welcome screen shows that message under **Already have a network?**, in place of the add links.
+- A link or JWT for a network not under `Networks` is refused with the same message.
 
-Deleting the key lifts both locks. Every identity stays enrolled, including the ones added for
-`Networks`.
+### DisableRemoveIdentity
 
-### What the locks do not do
+With `DisableRemoveIdentity` on, **Forget This Identity** is replaced by **Managed by your organization** for an
+identity on a network under `Networks`. Identities on other networks can still be forgotten.
 
-- A user can still turn an identity off, or disconnect the tunnel.
-- `DisableRemoveIdentity` covers only identities on a `Networks` controller.
-- An identity is never enrolled or removed by the policy itself: PENDING rows wait for the user's click, and
-  removing a network from `Networks` leaves its identity in place.
+Neither lock stops a user turning an identity off or disconnecting the tunnel. The policy itself never enrolls or
+removes an identity: removing a network from `Networks`, or deleting the key, leaves its identity in place.
 
 ```powershell
 $reg = 'HKLM:\SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for Windows\ziti-edge-tunnel'
@@ -176,39 +166,25 @@ New-ItemProperty -Path $reg -Name DisableRemoveIdentity -PropertyType DWord -Val
 New-ItemProperty -Path "$reg\Networks" -Name 1 -PropertyType String -Value 'ziti://enroll?controller=https://ctrl.example.com' -Force | Out-Null
 ```
 
-### Allowed networks
+### AllowedCAs
 
-Each String value under the `AllowedCAs` subkey is the SHA-256 fingerprint of one CA certificate,
-whatever its name (the ADMX list names them `1`, `2`, ...). Hex in any case, colons optional:
-`5C2E80D5...` and `5c:2e:80:d5:...` are the same entry. An invalid value is skipped and logged at WARN
-with its value name.
+Each String value under `AllowedCAs` is the SHA-256 fingerprint of a CA certificate. The service loads only identities
+whose network's CA bundle chains to a listed CA, so listing a network's root CA allows its intermediates.
 
-An identity is allowed when its network's CA bundle is not empty and every certificate in it is
-listed, or chains within the bundle to a listed one. Listing a network's root CA therefore allows its
-intermediates. A chain is checked at times inside each certificate's own validity, so an expired
-certificate in the bundle does not block on its own. Only the `ziti` service reads `AllowedCAs`, on
-every check:
+- A blocked identity stays in the list with a lock and **BLOCKED** in place of its on/off switch. Its details and the
+  tray menu show **Blocked by your organization**. Its files are kept.
+- Turning it on, or adding an identity on a network that is not allowed, fails with:
 
-- Load: a blocked identity is not loaded, logged at INFO with its identifier and the CA that is not
-  allowed. Its files are kept. The UI shows "Blocked by your organization" in place of its on/off
-  state, and turning it on is refused with "This network isn't allowed by your organization."
-- Add and enroll: the network's published CA bundle is checked before any sign-in, and the enrolled
-  identity again when enrollment finishes. A refused enrollment keeps no key or certificate, and the
-  UI shows "This network isn't allowed by your organization."
-- Refresh: when the controller sends a new CA bundle that is not allowed, the identity stops until the
-  service restarts.
+  ```text
+  This network isn't allowed by your organization.
+  ```
 
-A subkey with no values turns the policy off, as no subkey does. A subkey whose values are all invalid
-allows no network. Deleting the subkey allows every network again,
-and the identities it blocked load at the next service restart, with none lost. A policy change
-applies to the next load, add, enroll, turn-on or refresh: identities already running keep running
-until the service restarts.
+An identity the policy blocked stays off until the service restarts, even after `AllowedCAs` allows it.
 
-To get a fingerprint, take the CA certificates from whoever runs the network. A controller also
-serves its bundle, base64 PKCS#7, at `https://<controller>/.well-known/est/cacerts`, usually under a
-certificate Windows does not trust: a copy fetched that way (`curl.exe -k -o cacerts.b64 <URL>`) must
-match the operator's before it is listed. This lists each certificate's SHA-256 (Windows PowerShell
-5.1):
+To get a fingerprint, take the CA certificates from whoever runs the network. A controller also serves its bundle,
+base64 PKCS#7, at `https://<controller>/.well-known/est/cacerts`, usually under a certificate Windows does not trust,
+so a copy fetched that way (`curl.exe -k -o cacerts.b64 <URL>`) must match the operator's before it is listed. This
+lists each certificate's SHA-256 (Windows PowerShell 5.1):
 
 ```powershell
 $bundle = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2Collection
@@ -216,8 +192,8 @@ $bundle.Import([Convert]::FromBase64String((Get-Content -Raw .\cacerts.b64)))
 $bundle | ForEach-Object { $_.Subject + '  ' + $_.GetCertHashString([Security.Cryptography.HashAlgorithmName]::SHA256) }
 ```
 
-The self-signed entry (subject equal to issuer) is the root to list. For a CA certificate in a PEM
-file, convert it to DER first, since `certutil -hashfile` hashes the file as it is:
+The self-signed entry, whose subject equals its issuer, is the root to list. For a CA certificate in a PEM file,
+convert it to DER first, since `certutil -hashfile` hashes the file as it is:
 
 ```powershell
 certutil -decode root-ca.pem root-ca.der
@@ -226,9 +202,9 @@ certutil -hashfile root-ca.der SHA256
 
 `openssl x509 -in root-ca.pem -noout -fingerprint -sha256` gives the same value with colons.
 
-To rotate a network's CA, add the new CA's fingerprint before the controller starts serving the new
-bundle, keep the old one until every identity has refreshed to the new bundle, then remove the old one.
-During the overlap the bundle holds both CAs, and each must be listed or chain to a listed one.
+To rotate a network's CA, add the new CA's fingerprint before the controller serves the new bundle, and remove the old
+one once every identity has refreshed to it. During the overlap the bundle holds both CAs, and each must be listed or
+chain to a listed one.
 
 ```powershell
 $reg = 'HKLM:\SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for Windows\ziti-edge-tunnel'
@@ -236,26 +212,17 @@ New-Item -Path "$reg\AllowedCAs" -Force | Out-Null
 New-ItemProperty -Path "$reg\AllowedCAs" -Name 1 -PropertyType String -Value '5C2E80D57C3BCEEFB4EED15C1ECC900590C39CC92979626F8F1DF13DCA9F6EAA' -Force | Out-Null
 ```
 
-### Intercept only
+### InterceptOnly
 
-An intercept-only device reaches services but hosts none, whatever its identities may bind. Users turn
-it on and off with **Intercept Only** in Tunnel Config, which the `ziti` service saves. The
-`InterceptOnly` DWORD overrides that choice:
+An intercept-only device reaches services but hosts none. Users switch it with **Intercept Only** in Tunnel Config,
+under **Edit Values**. The `InterceptOnly` DWORD overrides that choice: on hosts nothing, `0` hosts what the
+identities may bind, and with no value the user's choice applies.
 
-- Nonzero, or a value that is not a DWORD: intercept only is on.
-- `0`: intercept only is off, and the device hosts what its identities may bind.
-- Absent: the user's saved choice applies.
-
-When the value is set, the **Intercept Only** box shows it, is disabled, and has the tooltip "Managed
-by your organization". The service refuses a change from any client, the UI or `ziti-edge-tunnel
-set_intercept_only`, with "Intercept only is set by your organization.", and leaves the user's saved
-choice as it was. Unlike the other identity policies, the service watches this value: writing or
-deleting it switches the mode within seconds, and deleting it brings back the user's choice.
-
-While intercept only is on, the main window shows "Connected (intercept only)" under the connected
-time, and a service an identity may bind shows "BIND (not hosted)".
-
-A service started with `run-intercept` never hosts, so `0` does not make it host.
+- While the value is set, the **Intercept Only** box under **Edit Values** is disabled, with the tooltip
+  **Managed by your organization**.
+- While intercept only is on, a service an identity may bind shows **BIND (not hosted)** in the identity's details.
+- The service applies a change to the value within seconds, with no restart. Deleting it brings back the user's
+  choice.
 
 ```powershell
 $reg = 'HKLM:\SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for Windows\ziti-edge-tunnel'
