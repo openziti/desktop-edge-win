@@ -291,6 +291,17 @@ namespace ZitiDesktopEdge {
             if (_identity.ContollerVersion != null && _identity.ContollerVersion.Length > 0) IdUrl.Text = _identity.ControllerUrl + " at " + _identity.ContollerVersion;
 
             ToggleStatus.Content = ((ToggleSwitch.Enabled) ? "ENABLED" : "DISABLED");
+            if (_identity.BlockedByPolicy) {
+                ToggleSwitch.Visibility = Visibility.Collapsed;
+                PolicyLock.Visibility = Visibility.Visible;
+                ToggleStatus.Content = "BLOCKED";
+                ServiceCountArea.Visibility = Visibility.Collapsed;
+                ServiceCountAreaLabel.Content = "";
+                MainArea.Opacity = 1.0;
+            } else {
+                ToggleSwitch.Visibility = Visibility.Visible;
+                PolicyLock.Visibility = Visibility.Collapsed;
+            }
         }
 
         enum IdentityStates {
@@ -418,6 +429,9 @@ namespace ZitiDesktopEdge {
 
         private void ToggledSwitch(object sender, System.Windows.Input.MouseButtonEventArgs e) {
             if (EnrollIfPending(e)) {
+                return;
+            }
+            if (_identity.BlockedByPolicy) {
                 return;
             }
             ToggleSwitch.Toggle();

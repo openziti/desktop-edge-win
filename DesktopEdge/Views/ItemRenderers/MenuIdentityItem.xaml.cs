@@ -57,6 +57,13 @@ namespace ZitiDesktopEdge {
             }
             set {
                 _identity = value;
+                if (_identity.BlockedByPolicy) {
+                    ToggleSwitch.Visibility = Visibility.Collapsed;
+                    PolicyLock.Visibility = Visibility.Visible;
+                } else {
+                    ToggleSwitch.Visibility = Visibility.Visible;
+                    PolicyLock.Visibility = Visibility.Collapsed;
+                }
             }
         }
 

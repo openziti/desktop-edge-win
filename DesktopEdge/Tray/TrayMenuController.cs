@@ -544,6 +544,7 @@ namespace ZitiDesktopEdge.Tray {
         }
 
         private static string DescribeIdentityStatus(ZitiIdentity id) {
+            if (id.BlockedByPolicy) return "Blocked by your organization";
             if (!id.IsEnabled) return "Disabled";
             if (id.IsTimedOut) return "Locked";
             if (id.IsTimingOut) return "Timing out";

@@ -1865,6 +1865,7 @@ namespace ZitiDesktopEdge {
                         found.IsConnected = true;
                         found.NeedsExtAuth = e.Id.NeedsExtAuth;
                         found.ExtAuthProviders = e.Id.ExtAuthProviders;
+                        found.BlockedByPolicy = e.Id.BlockedByPolicy;
                         if (!found.NeedsExtAuth) {
                             _notificationThrottle.Remove(found.Identifier);
                         }
@@ -1879,6 +1880,7 @@ namespace ZitiDesktopEdge {
                 } else if (e.Action == "updated") {
                     ZitiIdentity updatedIdentity = identities.Find(identity => identity.Identifier == e.Id.Identifier);
                     if (updatedIdentity != null) {
+                        updatedIdentity.BlockedByPolicy = e.Id.BlockedByPolicy;
                         updatedIdentity.IsMFAEnabled = e.Id.MfaEnabled;
                         updatedIdentity.IsMFANeeded = zid.IsMFANeeded;
                         updatedIdentity.LastUpdatedTime = zid.LastUpdatedTime;

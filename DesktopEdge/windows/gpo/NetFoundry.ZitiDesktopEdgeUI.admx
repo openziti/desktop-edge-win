@@ -108,5 +108,18 @@
       </elements>
     </policy>
 
+    <policy name="ZDEID_AllowedCAs"
+            class="Machine"
+            displayName="$(string.ZDEID_AllowedCAs)"
+            explainText="$(string.ZDEID_AllowedCAs_Help)"
+            presentation="$(presentation.ZDEID_AllowedCAs)"
+            key="SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for Windows\ziti-edge-tunnel">
+      <parentCategory ref="CAT_ZitiDesktopEdgeIdentities"/>
+      <supportedOn ref="SUPPORTED_ZitiDesktopEdgeUI"/>
+      <elements>
+        <list id="AllowedCAs_List" key="SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for Windows\ziti-edge-tunnel\AllowedCAs" valuePrefix=""/>
+      </elements>
+    </policy>
+
   </policies>
 </policyDefinitions>

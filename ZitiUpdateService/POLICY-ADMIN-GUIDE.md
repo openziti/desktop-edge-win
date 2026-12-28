@@ -90,6 +90,7 @@ standard `HKLM\SOFTWARE\Policies\...` protection from Windows.
 | `DisableAddIdentity` | DWORD | Nonzero turns adding identities off, except for the networks under `Networks`. |
 | `DisableRemoveIdentity` | DWORD | Nonzero turns removing off for identities on a `Networks` controller. |
 | `Networks` (subkey) | String values, any names | One network per value: an enrollment link or a network JWT. |
+| `AllowedCAs` (subkey) | String values, any names | One CA SHA-256 fingerprint per value. Only networks whose CA bundle chains to a listed CA are allowed. |
 
 See [Identity policies](#identity-policies) for the behavior.
 
@@ -109,7 +110,7 @@ See [Identity policies](#identity-policies) for the behavior.
 The identity policies live under `HKLM\SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for
 Windows\ziti-edge-tunnel`, in the GPO editor under **NetFoundry → Ziti Desktop Edge for Windows →
 Identities**. They match the managed app configuration of Ziti Desktop Edge for macOS (`networks`,
-`disableAddIdentity`, `disableRemoveIdentity`).
+`disableAddIdentity`, `disableRemoveIdentity`, `allowedCAs`).
 
 Both the `ziti` service and the UI read the key, every time they need it: the service on each add,
 enroll, load or remove command, the UI each time its window is activated and before each add, enroll
@@ -172,6 +173,66 @@ New-Item -Path "$reg\Networks" -Force | Out-Null
 New-ItemProperty -Path $reg -Name DisableAddIdentity    -PropertyType DWord -Value 1 -Force | Out-Null
 New-ItemProperty -Path $reg -Name DisableRemoveIdentity -PropertyType DWord -Value 1 -Force | Out-Null
 New-ItemProperty -Path "$reg\Networks" -Name 1 -PropertyType String -Value 'ziti://enroll?controller=https://ctrl.example.com' -Force | Out-Null
+```
+
+### Allowed networks
+
+Each String value under the `AllowedCAs` subkey is the SHA-256 fingerprint of one CA certificate,
+whatever its name (the ADMX list names them `1`, `2`, ...). Hex in any case, colons optional:
+`5C2E80D5...` and `5c:2e:80:d5:...` are the same entry. An invalid value is skipped and logged at WARN
+with its value name.
+
+An identity is allowed when its network's CA bundle is not empty and every certificate in it is
+listed, or chains within the bundle to a listed one. Listing a network's root CA therefore allows its
+intermediates. A chain is checked at times inside each certificate's own validity, so an expired
+certificate in the bundle does not block on its own. Only the `ziti` service reads `AllowedCAs`, on
+every check:
+
+- Load: a blocked identity is not loaded, logged at INFO with its identifier and the CA that is not
+  allowed. Its files are kept. The UI shows "Blocked by your organization" in place of its on/off
+  state, and turning it on is refused with "This network isn't allowed by your organization."
+- Add and enroll: the network's published CA bundle is checked before any sign-in, and the enrolled
+  identity again when enrollment finishes. A refused enrollment keeps no key or certificate, and the
+  UI shows "This network isn't allowed by your organization."
+- Refresh: when the controller sends a new CA bundle that is not allowed, the identity stops until the
+  service restarts.
+
+A subkey with no values turns the policy off, as no subkey does. A subkey whose values are all invalid
+allows no network. Deleting the subkey allows every network again,
+and the identities it blocked load at the next service restart, with none lost. A policy change
+applies to the next load, add, enroll, turn-on or refresh: identities already running keep running
+until the service restarts.
+
+To get a fingerprint, take the CA certificates from whoever runs the network. A controller also
+serves its bundle, base64 PKCS#7, at `https://<controller>/.well-known/est/cacerts`, usually under a
+certificate Windows does not trust: a copy fetched that way (`curl.exe -k -o cacerts.b64 <URL>`) must
+match the operator's before it is listed. This lists each certificate's SHA-256 (Windows PowerShell
+5.1):
+
+```powershell
+$bundle = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2Collection
+$bundle.Import([Convert]::FromBase64String((Get-Content -Raw .\cacerts.b64)))
+$bundle | ForEach-Object { $_.Subject + '  ' + $_.GetCertHashString([Security.Cryptography.HashAlgorithmName]::SHA256) }
+```
+
+The self-signed entry (subject equal to issuer) is the root to list. For a CA certificate in a PEM
+file, convert it to DER first, since `certutil -hashfile` hashes the file as it is:
+
+```powershell
+certutil -decode root-ca.pem root-ca.der
+certutil -hashfile root-ca.der SHA256
+```
+
+`openssl x509 -in root-ca.pem -noout -fingerprint -sha256` gives the same value with colons.
+
+To rotate a network's CA, add the new CA's fingerprint before the controller starts serving the new
+bundle, keep the old one until every identity has refreshed to the new bundle, then remove the old one.
+During the overlap the bundle holds both CAs, and each must be listed or chain to a listed one.
+
+```powershell
+$reg = 'HKLM:\SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for Windows\ziti-edge-tunnel'
+New-Item -Path "$reg\AllowedCAs" -Force | Out-Null
+New-ItemProperty -Path "$reg\AllowedCAs" -Name 1 -PropertyType String -Value '5C2E80D57C3BCEEFB4EED15C1ECC900590C39CC92979626F8F1DF13DCA9F6EAA' -Force | Out-Null
 ```
 
 ---
@@ -382,13 +443,15 @@ With a custom OMA-URI, the identity policies are set under
 | `ZDEID_DisableAddIdentity` | `<enabled/>` or `<disabled/>` |
 | `ZDEID_DisableRemoveIdentity` | `<enabled/>` or `<disabled/>` |
 | `ZDEID_Networks` | `<enabled/><data id="Networks_List" value="..."/>` |
+| `ZDEID_AllowedCAs` | `<enabled/><data id="AllowedCAs_List" value="..."/>` |
 
-The `value` of a list is pairs: a name, then the network, each separated by `&#xF000;`. The name
+The `value` of a list is pairs: a name, then the network or fingerprint, each separated by `&#xF000;`. The name
 becomes the registry value name. An odd number of entries fails with error 500. Write a `&` in a link as `&amp;`.
 For example:
 
 ```xml
 <enabled/><data id="Networks_List" value="company&#xF000;ziti://enroll?controller=https://ctrl.example.com&amp;type=cert&#xF000;partner&#xF000;ziti://enroll?controller=https://partner.example.com"/>
+<enabled/><data id="AllowedCAs_List" value="company&#xF000;5C2E80D57C3BCEEFB4EED15C1ECC900590C39CC92979626F8F1DF13DCA9F6EAA"/>
 ```
 
 Each assignment replaces the whole list. Removing the assignment deletes the policy's values.

@@ -393,6 +393,11 @@
                                Foreground="#FFFFFF"></Label>
                     </Grid>
                 </StackPanel>
+                <StackPanel x:Name="BlockedByPolicyPanel" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="30,0,30,0">
+                    <Image Width="44" Height="44" Source="/Assets/Images/policylock.png" RenderOptions.BitmapScalingMode="Fant" HorizontalAlignment="Center"/>
+                    <TextBlock Text="Blocked by your organization" FontSize="16" FontWeight="Bold" Foreground="#0F0F23" HorizontalAlignment="Center" Margin="0,10,0,5"></TextBlock>
+                    <TextBlock Text="This network isn't allowed by your organization, so this identity can't be turned on." FontSize="12" Foreground="#0F0F23" TextWrapping="Wrap" TextAlignment="Center"></TextBlock>
+                </StackPanel>
             </Grid>
             <local:StyledButton x:Name="ForgetIdentityButton" Grid.Row="2"
                                 MinWidth="310"

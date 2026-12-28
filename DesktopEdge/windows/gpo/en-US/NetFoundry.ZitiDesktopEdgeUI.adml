@@ -98,6 +98,24 @@ same controller, the first by value name wins.
 Registry key: HKLM\SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for Windows\ziti-edge-tunnel\Networks (one REG_SZ value per network)
       </string>
 
+      <string id="ZDEID_AllowedCAs">Allowed networks (CA fingerprints)</string>
+      <string id="ZDEID_AllowedCAs_Help">
+Allows only the networks whose certificate authority (CA) is listed. Each entry is the
+SHA-256 fingerprint of one CA certificate, in hex with any case, colons optional.
+
+An identity is allowed when every certificate in its network's CA bundle is listed, or
+chains within the bundle to a listed one. An identity that is not allowed is not loaded:
+it shows "Blocked by your organization" and cannot be turned on. Its files are kept.
+Adding or enrolling an identity for a network that is not allowed is refused with
+"This network isn't allowed by your organization."
+
+An invalid entry is skipped and logged. Enabled with an empty list allows every network,
+as Not Configured does, but a list of only invalid entries allows no network at all. An identity blocked when the service started stays blocked until the service
+restarts after the policy changes.
+
+Registry key: HKLM\SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for Windows\ziti-edge-tunnel\AllowedCAs (one REG_SZ value per CA)
+      </string>
+
     </stringTable>
 
     <presentationTable>
@@ -110,6 +128,10 @@ Registry key: HKLM\SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for Windows\zi
 
       <presentation id="ZDEID_Networks">
         <listBox refId="Networks_List">Networks (enrollment links or network JWTs):</listBox>
+      </presentation>
+
+      <presentation id="ZDEID_AllowedCAs">
+        <listBox refId="AllowedCAs_List">CA certificate SHA-256 fingerprints:</listBox>
       </presentation>
 
     </presentationTable>

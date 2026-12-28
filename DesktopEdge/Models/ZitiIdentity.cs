@@ -95,6 +95,7 @@ namespace ZitiDesktopEdge.Models {
 
         public bool NeedsExtAuth { get; set; }
         public List<string> ExtAuthProviders { get; set; }
+        public bool BlockedByPolicy { get; set; }
 
         /// <summary>
         /// Default constructor to support named initialization
@@ -144,6 +145,7 @@ namespace ZitiDesktopEdge.Models {
                 IsConnected = true,
                 NeedsExtAuth = id.NeedsExtAuth,
                 ExtAuthProviders = id.ExtAuthProviders,
+                BlockedByPolicy = id.BlockedByPolicy,
             };
 
             if (zid.Name.Contains(@"\")) {

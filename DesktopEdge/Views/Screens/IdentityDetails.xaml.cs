@@ -228,6 +228,13 @@ namespace ZitiDesktopEdge {
                 }
             }
 
+            if (_identity.BlockedByPolicy) {
+                ServicesPanel.Visibility = Visibility.Collapsed;
+                BlockedByPolicyPanel.Visibility = Visibility.Visible;
+            } else {
+                BlockedByPolicyPanel.Visibility = Visibility.Collapsed;
+            }
+
             ForgetIdentityConfirmView.Visibility = Visibility.Collapsed;
             MainWindow.RefreshIdentityPolicy();
             ApplyRemoveLock();
