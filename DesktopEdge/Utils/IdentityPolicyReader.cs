@@ -16,6 +16,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Security;
 using System.Text;
@@ -26,7 +27,7 @@ using ZitiDesktopEdge.Models;
 
 namespace Ziti.Desktop.Edge.Utils {
     internal static class IdentityPolicyReader {
-        internal const string PolicyKey = @"SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for Windows\ziti-edge-tunnel";
+        private const string PolicyKey = @"SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for Windows\ziti-edge-tunnel";
 
         private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
 
@@ -46,10 +47,10 @@ namespace Ziti.Desktop.Edge.Utils {
                 } catch (SecurityException ex) {
                     // same as ZET: a policy key that cannot be read keeps both locks on
                     Logger.Warn(ex, "could not open policy key {0}, treating adding and removing as turned off", PolicyKey);
-                    return new IdentityPolicy { DisableAddIdentity = true, DisableRemoveIdentity = true, Networks = new List<PolicyNetwork>() };
+                    return new IdentityPolicy { DisableAddIdentity = true, DisableRemoveIdentity = true, Networks = new List<ManagedNetwork>() };
                 }
                 if (policyKey == null) {
-                    return new IdentityPolicy { Networks = new List<PolicyNetwork>() };
+                    return new IdentityPolicy { Networks = new List<ManagedNetwork>() };
                 }
                 using (policyKey) {
                     return new IdentityPolicy {
@@ -70,17 +71,17 @@ namespace Ziti.Desktop.Edge.Utils {
             if (value is int dword) {
                 return dword != 0;
             }
-            Logger.Warn("policy value {0} is a {1}, not a DWORD, treating it as on", valueName, policyKey.GetValueKind(valueName));
+            Logger.Warn("policy value {0} is a {1}, not a DWORD, treating it as on", valueName, value.GetType().Name);
             return true;
         }
 
-        private static List<PolicyNetwork> GetNetworks(RegistryKey policyKey) {
-            List<PolicyNetwork> networks = new List<PolicyNetwork>();
+        private static List<ManagedNetwork> GetNetworks(RegistryKey policyKey) {
+            List<ManagedNetwork> networks = new List<ManagedNetwork>();
             RegistryKey openedNetworksKey;
             try {
                 openedNetworksKey = policyKey.OpenSubKey("Networks");
             } catch (SecurityException ex) {
-                Logger.Warn(ex, "could not open policy key {0}\\Networks, no policy networks apply", PolicyKey);
+                Logger.Warn(ex, "could not open policy key {0}\\Networks, no managed networks apply", PolicyKey);
                 return networks;
             }
             using (RegistryKey networksKey = openedNetworksKey) {
@@ -89,17 +90,29 @@ namespace Ziti.Desktop.Edge.Utils {
                 }
                 IEnumerable<string> names = networksKey.GetValueNames().OrderBy(name => name, StringComparer.OrdinalIgnoreCase);
                 foreach (string name in names) {
-                    if (networksKey.GetValueKind(name) != RegistryValueKind.String) {
-                        Logger.Warn("skipping policy network {0}: type {1}, expected REG_SZ", name, networksKey.GetValueKind(name));
+                    RegistryValueKind kind;
+                    try {
+                        kind = networksKey.GetValueKind(name);
+                    } catch (IOException ex) {
+                        Logger.Warn(ex, "skipping managed network {0}: could not read its type", name);
                         continue;
                     }
-                    PolicyNetwork network = GetNetwork(name, ((string)networksKey.GetValue(name)).Trim());
+                    if (kind != RegistryValueKind.String) {
+                        Logger.Warn("skipping managed network {0}: type {1}, expected REG_SZ", name, kind);
+                        continue;
+                    }
+                    string text = networksKey.GetValue(name) as string;
+                    if (text == null) {
+                        Logger.Warn("skipping managed network {0}: deleted or retyped while reading", name);
+                        continue;
+                    }
+                    ManagedNetwork network = GetNetwork(name, text.Trim());
                     if (network == null) {
                         continue;
                     }
-                    PolicyNetwork earlier = networks.FirstOrDefault(entry => entry.IsController(network.Controller));
+                    ManagedNetwork earlier = networks.FirstOrDefault(entry => entry.IsController(network.Controller));
                     if (earlier != null) {
-                        Logger.Warn("skipping policy network {0}: policy network {1} already names controller {2}",
+                        Logger.Warn("skipping managed network {0}: managed network {1} already names controller {2}",
                             name, earlier.Name, network.Controller);
                         continue;
                     }
@@ -109,21 +122,21 @@ namespace Ziti.Desktop.Edge.Utils {
             return networks;
         }
 
-        private static PolicyNetwork GetNetwork(string name, string value) {
+        private static ManagedNetwork GetNetwork(string name, string value) {
             if (value.StartsWith("ziti://", StringComparison.OrdinalIgnoreCase)) {
                 EnrollmentLink link = EnrollmentLinkReader.GetEnrollmentLink(value);
                 if (link == null) {
-                    Logger.Warn("skipping policy network {0}: not a valid ziti://enroll link", name);
+                    Logger.Warn("skipping managed network {0}: not a valid ziti://enroll link", name);
                     return null;
                 }
-                return new PolicyNetwork { Name = name, Controller = link.Controller, Link = link };
+                return new ManagedNetwork { Name = name, Controller = link.Controller, Link = link };
             }
             Uri controller = GetNetworkJwtController(value);
             if (controller == null) {
-                Logger.Warn("skipping policy network {0}: neither a ziti://enroll link nor a network JWT", name);
+                Logger.Warn("skipping managed network {0}: neither a ziti://enroll link nor a network JWT", name);
                 return null;
             }
-            return new PolicyNetwork { Name = name, Controller = controller };
+            return new ManagedNetwork { Name = name, Controller = controller };
         }
 
         // a one-time token JWT gives null: it cannot be shared by every device the policy reaches

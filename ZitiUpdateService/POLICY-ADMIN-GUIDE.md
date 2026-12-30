@@ -179,7 +179,8 @@ whose network's CA bundle chains to a listed CA, so listing a network's root CA 
   This network isn't allowed by your organization.
   ```
 
-An identity the policy blocked stays off until the service restarts, even after `AllowedCAs` allows it.
+The service checks loaded identities again one second after a policy change. It stops each identity the change
+blocks, and an identity it allows again loads, and runs again when the user left it on.
 
 To get a fingerprint, take the CA certificates from whoever runs the network. A controller also serves its bundle,
 base64 PKCS#7, at `https://<controller>/.well-known/est/cacerts`, usually under a certificate Windows does not trust,
@@ -221,8 +222,7 @@ identities may bind, and with no value the user's choice applies.
 - While the value is set, the **Intercept Only** box under **Edit Values** is disabled, with the tooltip
   **Managed by your organization**.
 - While intercept only is on, a service an identity may bind shows **BIND (not hosted)** in the identity's details.
-- The service applies a change to the value within seconds, with no restart. Deleting it brings back the user's
-  choice.
+- The service applies a change one second after it is made. Deleting the value brings back the user's choice.
 
 ```powershell
 $reg = 'HKLM:\SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for Windows\ziti-edge-tunnel'

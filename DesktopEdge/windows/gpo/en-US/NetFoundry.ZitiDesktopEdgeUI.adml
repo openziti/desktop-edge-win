@@ -110,8 +110,9 @@ Adding or enrolling an identity for a network that is not allowed is refused wit
 "This network isn't allowed by your organization."
 
 An invalid entry is skipped and logged. Enabled with an empty list allows every network,
-as Not Configured does, but a list of only invalid entries allows no network at all. An identity blocked when the service started stays blocked until the service
-restarts after the policy changes.
+as Not Configured does, but a list of only invalid entries allows no network at all. A change
+applies to running identities one second after it is made: the service stops each identity it
+blocks, and loads each one it allows again.
 
 Registry key: HKLM\SOFTWARE\Policies\NetFoundry\Ziti Desktop Edge for Windows\ziti-edge-tunnel\AllowedCAs (one REG_SZ value per CA)
       </string>
@@ -125,7 +126,7 @@ When this policy is Enabled, the Ziti Desktop Edge service runs intercept only. 
 Disabled, the service hosts the services its identities may bind. Either way the "Intercept
 Only" box in Tunnel Config shows the setting, cannot be changed, and the service refuses a
 change with "Intercept only is set by your organization." A change to this policy applies
-within seconds, with no restart.
+one second after it is made.
 
 When this policy is Not Configured, the user's own choice in Tunnel Config applies.
 

@@ -72,23 +72,21 @@ namespace ZitiDesktopEdge {
             }
         }
 
-        // a policy network with no identity yet: the row shows it in place of an identity and every click enrolls
-        public static readonly DependencyProperty PendingNetworkProperty = DependencyProperty.Register(
-            nameof(PendingNetwork), typeof(PolicyNetwork), typeof(IdentityItem),
-            new PropertyMetadata(null, PendingNetworkChanged));
-
-        public PolicyNetwork PendingNetwork {
-            get { return (PolicyNetwork)GetValue(PendingNetworkProperty); }
-            set { SetValue(PendingNetworkProperty, value); }
+        // a managed network with no identity yet: the row shows it in place of an identity and every click enrolls
+        private ManagedNetwork _pendingNetwork;
+        public ManagedNetwork PendingNetwork {
+            get {
+                return _pendingNetwork;
+            }
+            set {
+                _pendingNetwork = value;
+                ShowPendingNetwork(value);
+            }
         }
 
         public event MouseButtonEventHandler EnrollRequested;
 
-        private static void PendingNetworkChanged(DependencyObject item, DependencyPropertyChangedEventArgs e) {
-            ((IdentityItem)item).ShowPendingNetwork((PolicyNetwork)e.NewValue);
-        }
-
-        private void ShowPendingNetwork(PolicyNetwork network) {
+        private void ShowPendingNetwork(ManagedNetwork network) {
             ToggleSwitch.Enabled = false;
             ToggleStatus.Content = "PENDING";
             IdName.Text = network.Controller.Host;
@@ -396,7 +394,8 @@ namespace ZitiDesktopEdge {
                 }
                 RefreshUI();
             } catch (ServiceException se) {
-                MessageBox.Show(se.AdditionalInfo, se.Message);
+                RefreshUI();
+                ShowError(se.Message, se.AdditionalInfo);
             } catch (Exception ex) {
                 MessageBox.Show("Error", ex.Message);
             }

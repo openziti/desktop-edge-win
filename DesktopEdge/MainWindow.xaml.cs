@@ -315,7 +315,7 @@ namespace ZitiDesktopEdge {
                 return;
             }
             RefreshIdentityPolicy();
-            if (OpenIdentityAlreadyOnPolicyNetwork(link.Controller) || RefuseAddIfNotPolicyNetwork(link.Controller)) {
+            if (OpenIdentityAlreadyOnManagedNetwork(link.Controller) || RefuseAddIfNotManagedNetwork(link.Controller)) {
                 return;
             }
             logger.Info("opening enrollment link for controller {controller}, provider {provider}, type {type}", link.Controller, link.Provider, link.EnrollTo);
@@ -983,8 +983,12 @@ namespace ZitiDesktopEdge {
                     IdList.Children.RemoveAt(i);
                 }
             }
+            // until ZET connects the identity list is empty, so every managed network would look not enrolled
+            if (serviceClient == null || !serviceClient.Connected) {
+                return;
+            }
             for (int i = 0; i < identityPolicyViewModel.PendingNetworks.Count; i++) {
-                PolicyNetwork network = identityPolicyViewModel.PendingNetworks[i];
+                ManagedNetwork network = identityPolicyViewModel.PendingNetworks[i];
                 IdentityItem row = new IdentityItem();
                 row.PendingNetwork = network;
                 row.EnrollRequested += EnrollPendingNetwork;
@@ -1028,7 +1032,7 @@ namespace ZitiDesktopEdge {
             ShowError("Unable to add identity", IdentityPolicyViewModel.AddIdentityDisabledMessage);
         }
 
-        private bool RefuseAddIfNotPolicyNetwork(Uri controller) {
+        private bool RefuseAddIfNotManagedNetwork(Uri controller) {
             if (!identityPolicyViewModel.IsAddIdentityDisabled) {
                 return false;
             }
@@ -1040,11 +1044,11 @@ namespace ZitiDesktopEdge {
             return true;
         }
 
-        private bool OpenIdentityAlreadyOnPolicyNetwork(Uri controller) {
+        private bool OpenIdentityAlreadyOnManagedNetwork(Uri controller) {
             if (controller == null) {
                 return false;
             }
-            PolicyNetwork network = identityPolicyViewModel.GetNetwork(controller);
+            ManagedNetwork network = identityPolicyViewModel.GetNetwork(controller);
             if (network == null) {
                 return false;
             }
@@ -1052,7 +1056,7 @@ namespace ZitiDesktopEdge {
             if (enrolledIdentity == null) {
                 return false;
             }
-            logger.Info("policy network {0} already has identity {1}, opening it instead of adding", network.Name, enrolledIdentity.Identifier);
+            logger.Debug("managed network {0} already has identity {1}, opening it instead of adding", network.Name, enrolledIdentity.Identifier);
             OpenIdentity(enrolledIdentity);
             return true;
         }
@@ -1060,15 +1064,15 @@ namespace ZitiDesktopEdge {
         private void EnrollPendingNetwork(object sender, MouseButtonEventArgs e) {
             Uri controller = ((IdentityItem)sender).PendingNetwork.Controller;
             RefreshIdentityPolicy();
-            PolicyNetwork network = identityPolicyViewModel.GetNetwork(controller);
+            ManagedNetwork network = identityPolicyViewModel.GetNetwork(controller);
             if (network == null) {
-                logger.Warn("policy network for controller {0} left the policy before ENROLL", controller);
+                logger.Warn("managed network for controller {0} left the policy before ENROLL", controller);
                 return;
             }
-            if (OpenIdentityAlreadyOnPolicyNetwork(controller)) {
+            if (OpenIdentityAlreadyOnManagedNetwork(controller)) {
                 return;
             }
-            logger.Info("enrolling policy network {0} for controller {1}", network.Name, network.Controller);
+            logger.Debug("enrolling managed network {0} for controller {1}", network.Name, network.Controller);
             EnrollmentLink link = network.Link;
             if (link == null) {
                 // ZET enrolls by cert or token only from a controller URL, so a JWT entry joins through its issuer.
@@ -2440,7 +2444,7 @@ namespace ZitiDesktopEdge {
                 IdentityPolicyReader.EnrollmentJwt enrollmentJwt = IdentityPolicyReader.GetEnrollmentJwt(fileContent);
                 Uri issuer = IdentityPolicyReader.GetIssuer(enrollmentJwt);
                 RefreshIdentityPolicy();
-                if (OpenIdentityAlreadyOnPolicyNetwork(issuer) || RefuseAddIfNotPolicyNetwork(issuer)) {
+                if (OpenIdentityAlreadyOnManagedNetwork(issuer) || RefuseAddIfNotManagedNetwork(issuer)) {
                     return;
                 }
                 ShowLoad("Adding Identity", "Please wait while the identity is added");

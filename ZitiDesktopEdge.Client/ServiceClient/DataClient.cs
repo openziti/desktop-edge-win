@@ -261,7 +261,6 @@ namespace ZitiDesktopEdge.ServiceClient {
                 return;
             }
 
-            SvcResponse removeResponse = null;
             try {
                 IdentifierFunction removeFunction = new IdentifierFunction() {
                     Command = "RemoveIdentity",
@@ -269,7 +268,11 @@ namespace ZitiDesktopEdge.ServiceClient {
                 };
                 Logger.Info("Removing Identity with identifier {0}", identifier);
                 await sendDataClientAsync(removeFunction);
-                removeResponse = await readDataClientAsync<SvcResponse>(ipcReader);
+                SvcResponse removeResponse = await readDataClientAsync<SvcResponse>(ipcReader);
+                // no throw: ZET deletes an identity it never loaded and still answers "ziti context not found"
+                if (removeResponse != null && removeResponse.Code != 0) {
+                    Logger.Warn("failed to remove identity {0}. {1} {2}", identifier, removeResponse.Message, removeResponse.Error);
+                }
             } catch (Exception ioe) {
                 //almost certainly a problem with the pipe - recreate the pipe...
                 //setupPipe();
@@ -277,10 +280,7 @@ namespace ZitiDesktopEdge.ServiceClient {
                 Logger.Error(ioe, "Unexpected error");
                 CommunicationError(ioe);
             }
-            if (removeResponse != null && removeResponse.Code != 0) {
-                Logger.Warn("failed to remove identity {0}. {1} {2}", identifier, removeResponse.Message, removeResponse.Error);
-                throw new ServiceException("Failed to remove identity", removeResponse, removeResponse.Error);
-            }
+            return;
         }
 
         async public Task SetLogLevelAsync(string level) {
@@ -299,10 +299,10 @@ namespace ZitiDesktopEdge.ServiceClient {
         }
 
         async public Task<Identity> IdentityOnOffAsync(string identifier, bool onOff) {
+            IdentityResponse idr = null;
             try {
                 await sendDataClientAsync(new IdentityToggleFunction(identifier, onOff));
-                IdentityResponse idr = await readDataClientAsync<IdentityResponse>(ipcReader);
-                return idr.Data;
+                idr = await readDataClientAsync<IdentityResponse>(ipcReader);
             } catch (Exception ioe) {
                 //almost certainly a problem with the pipe - recreate the pipe...
                 //setupPipe();
@@ -310,7 +310,11 @@ namespace ZitiDesktopEdge.ServiceClient {
                 Logger.Error(ioe, "Unexpected error");
                 CommunicationError(ioe);
             }
-            return null;
+            if (idr != null && idr.Code != 0) {
+                Logger.Warn("failed to turn identity {0} on or off. {1} {2}", identifier, idr.Message, idr.Error);
+                throw new ServiceException("Failed to turn identity on or off", idr, idr.Error);
+            }
+            return idr?.Data;
         }
 
         async public Task<SvcResponse> EnableMFA(string identifier) {

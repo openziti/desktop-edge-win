@@ -78,7 +78,8 @@ namespace ZitiDesktopEdge {
                 DataStructures.Identity id = await client.IdentityOnOffAsync(_identity.Identifier, on);
                 this.Identity.IsEnabled = on;
             } catch (DataStructures.ServiceException se) {
-                MessageBox.Show(se.AdditionalInfo, se.Message);
+                ToggleSwitch.Enabled = _identity.IsEnabled;
+                ((MainWindow)Application.Current.MainWindow).ShowError(se.Message, se.AdditionalInfo);
             } catch (Exception ex) {
                 MessageBox.Show("Error", ex.Message);
             }

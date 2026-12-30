@@ -18,7 +18,7 @@ using System;
 using System.Collections.Generic;
 
 namespace ZitiDesktopEdge.Models {
-    public class PolicyNetwork {
+    public class ManagedNetwork {
         public string Name { get; set; }
         public Uri Controller { get; set; }
         // null when the policy gives a network JWT instead of a ziti://enroll link
@@ -33,6 +33,6 @@ namespace ZitiDesktopEdge.Models {
     public class IdentityPolicy {
         public bool DisableAddIdentity { get; set; }
         public bool DisableRemoveIdentity { get; set; }
-        public List<PolicyNetwork> Networks { get; set; }
+        public List<ManagedNetwork> Networks { get; set; }
     }
 }

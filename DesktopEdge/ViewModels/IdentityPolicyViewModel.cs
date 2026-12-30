@@ -27,10 +27,10 @@ namespace ZitiDesktopEdge.ViewModels {
 
         private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
 
-        private IdentityPolicy _policy = new IdentityPolicy { Networks = new List<PolicyNetwork>() };
+        private IdentityPolicy _policy = new IdentityPolicy { Networks = new List<ManagedNetwork>() };
         private string _lastPolicyLog;
 
-        public List<PolicyNetwork> PendingNetworks { get; } = new List<PolicyNetwork>();
+        public List<ManagedNetwork> PendingNetworks { get; } = new List<ManagedNetwork>();
 
         public bool IsAddIdentityDisabled => _policy.DisableAddIdentity;
 
@@ -44,18 +44,18 @@ namespace ZitiDesktopEdge.ViewModels {
 
             List<ZitiIdentity> knownIdentities = identities.ToList();
             PendingNetworks.Clear();
-            foreach (PolicyNetwork network in _policy.Networks) {
+            foreach (ManagedNetwork network in _policy.Networks) {
                 if (!knownIdentities.Any(identity => IsOnNetwork(identity, network))) {
                     PendingNetworks.Add(network);
                 }
             }
         }
 
-        public PolicyNetwork GetNetwork(Uri controller) {
+        public ManagedNetwork GetNetwork(Uri controller) {
             return _policy.Networks.FirstOrDefault(network => network.IsController(controller));
         }
 
-        public ZitiIdentity GetIdentity(PolicyNetwork network, IEnumerable<ZitiIdentity> identities) {
+        public ZitiIdentity GetIdentity(ManagedNetwork network, IEnumerable<ZitiIdentity> identities) {
             return identities.FirstOrDefault(identity => IsOnNetwork(identity, network));
         }
 
@@ -63,7 +63,7 @@ namespace ZitiDesktopEdge.ViewModels {
             return _policy.DisableRemoveIdentity && _policy.Networks.Any(network => IsOnNetwork(identity, network));
         }
 
-        private static bool IsOnNetwork(ZitiIdentity identity, PolicyNetwork network) {
+        private static bool IsOnNetwork(ZitiIdentity identity, ManagedNetwork network) {
             foreach (string controllerUrl in identity.ControllerUrls) {
                 Uri controller;
                 if (Uri.TryCreate(controllerUrl, UriKind.Absolute, out controller) && network.IsController(controller)) {
